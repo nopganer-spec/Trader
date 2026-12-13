@@ -1,0 +1,2682 @@
+<!DOCTYPE html>
+<html lang="th" class="dark"><head><script>(function(){
+function slug(s){
+  try{return s.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu,'').replace(/\s+/g,'-');}
+  catch(e){return s.trim().toLowerCase().replace(/[^a-z0-9\s_-]/g,'').replace(/\s+/g,'-');}
+}
+function findHashTarget(hash){
+  if(!hash||hash==='#')return null;
+  var raw=hash.charAt(0)==='#'?hash.slice(1):hash;
+  var dec=raw;
+  try{dec=decodeURIComponent(raw);}catch(e){}
+  var el=document.getElementById(raw)||document.getElementById(dec);
+  if(el)return el;
+  try{
+    if(typeof CSS!=='undefined'&&CSS.escape){
+      el=document.querySelector('[name="'+CSS.escape(raw)+'"]')||
+         document.querySelector('[name="'+CSS.escape(dec)+'"]');
+    }else{
+      var named=document.getElementsByName(raw);
+      if(named&&named.length>0)return named[0];
+    }
+  }catch(e){}
+  if(el)return el;
+  var targetSlug=slug(dec);
+  if(targetSlug){
+    var headings=document.querySelectorAll('h1,h2,h3,h4,h5,h6');
+    for(var i=0;i<headings.length;i++){
+      if(slug(headings[i].textContent||'')===targetSlug)return headings[i];
+    }
+  }
+  return null;
+}
+function getInPageHash(a,href){
+  if(href.charAt(0)==='#')return href;
+  try{
+    var u=new URL(href,window.location.href);
+    if(u.hash&&u.origin===window.location.origin&&u.pathname===window.location.pathname){
+      return u.hash;
+    }
+  }catch(e){}
+  return null;
+}
+function findAnchor(target){
+  var el=target instanceof Element?target:(target&&target.parentElement?target.parentElement:null);
+  return el&&typeof el.closest==='function'?el.closest('a'):null;
+}
+function configureAnchor(a){
+  var href=a.getAttribute('href');
+  if(!href||href.trim().toLowerCase().indexOf('javascript:')===0||a.hasAttribute('download'))return;
+  if(getInPageHash(a,href)!==null)return;
+  var t=a.getAttribute('target');
+  if(!t||t.toLowerCase()!=='_blank'){a.setAttribute('target','_blank');}
+  if(!a.getAttribute('rel')){a.setAttribute('rel','noopener noreferrer');}
+}
+function configureAllAnchors(){
+  var anchors=document.querySelectorAll('a[href]');
+  for(var i=0;i<anchors.length;i++){configureAnchor(anchors[i]);}
+}
+if(document.readyState==='loading'){
+  document.addEventListener('DOMContentLoaded',configureAllAnchors,{once:true});
+}else{
+  configureAllAnchors();
+}
+document.addEventListener('click',function(event){
+  var a=findAnchor(event.target);
+  if(a)configureAnchor(a);
+},{capture:true});
+document.addEventListener('click',function(event){
+  if(event.defaultPrevented)return;
+  var a=findAnchor(event.target);
+  if(!a)return;
+  var href=a.getAttribute('href');
+  if(!href||href.trim().toLowerCase().indexOf('javascript:')===0||a.hasAttribute('download'))return;
+  var hash=getInPageHash(a,href);
+  if(hash===null)return;
+  event.preventDefault();
+  if(hash==='#'){window.scrollTo({top:0,behavior:'smooth'});return;}
+  var targetEl=findHashTarget(hash);
+  if(targetEl){targetEl.scrollIntoView({behavior:'smooth',block:'start'});}
+});
+})();</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#131722">
+    <title>ProTrade Terminal - XAU/USD &amp; BTC/USD Live Chart</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- TradingView Lightweight Charts (Fixed Version 4.1.3) -->
+    <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+    <!-- JSZip for Client-Side ZIP Package Download -->
+    <script src="https://unpkg.com/jszip@3.10.1/dist/jszip.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        tv: {
+                            bg: '#131722',
+                            panel: '#1e222d',
+                            border: '#2a2e39',
+                            hover: '#2a2e39',
+                            text: '#d1d4dc',
+                            muted: '#787b86',
+                            blue: '#2962ff',
+                            green: '#089981',
+                            red: '#f23645',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        html, body {
+            background-color: #131722;
+            color: #d1d4dc;
+            width: 100%;
+            height: 100dvh;
+            max-width: 100vw;
+            max-height: 100dvh;
+            overflow: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior: none;
+            touch-action: none; /* Prevent global browser pinch/pan zoom */
+        }
+        /* Allow touch/scroll gestures inside scrollable strips & sidebars without zooming the page */
+        .no-scrollbar, #positions-list, #sidebar-news-list {
+            touch-action: pan-x pan-y;
+        }
+        /* Allow full pinch-zoom and pan gestures exclusively inside the Charts */
+        #chart-container, #rsi-container {
+            touch-action: auto !important;
+        }
+        /* Safe Area Support for iOS Notch / Dynamic Island & Home Indicator */
+        .safe-top { padding-top: env(safe-area-inset-top); }
+        .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+        .safe-left { padding-left: env(safe-area-inset-left); }
+        .safe-right { padding-right: env(safe-area-inset-right); }
+
+        /* Hide Scrollbar on Horizontal Strips while allowing touch scroll */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Custom Scrollbar for Desktop */
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: #131722; }
+        ::-webkit-scrollbar-thumb { background: #2a2e39; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #363a45; }
+        .tabular-nums { font-variant-numeric: tabular-nums; }
+
+        /* Compact Landscape Mode on Mobile Devices */
+        @media (max-height: 500px) and (orientation: landscape) {
+            #rsi-pane { height: 5.5rem !important; }
+            header { height: 2.5rem !important; }
+        }
+    </style>
+<style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:Inter, sans-serif;font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:JetBrains Mono, monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.pointer-events-none{pointer-events:none}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.inset-0{inset:0px}.inset-y-0{top:0px;bottom:0px}.bottom-14{bottom:3.5rem}.left-1\/2{left:50%}.left-2\.5{left:0.625rem}.left-4{left:1rem}.right-0{right:0px}.top-1{top:0.25rem}.top-3{top:0.75rem}.z-10{z-index:10}.z-20{z-index:20}.z-30{z-index:30}.z-40{z-index:40}.z-50{z-index:50}.col-span-4{grid-column:span 4 / span 4}.mx-auto{margin-left:auto;margin-right:auto}.mb-0\.5{margin-bottom:0.125rem}.mb-1{margin-bottom:0.25rem}.mb-2{margin-bottom:0.5rem}.mb-2\.5{margin-bottom:0.625rem}.mt-1\.5{margin-top:0.375rem}.flex{display:flex}.grid{display:grid}.hidden{display:none}.h-1\.5{height:0.375rem}.h-11{height:2.75rem}.h-2{height:0.5rem}.h-24{height:6rem}.h-3{height:0.75rem}.h-3\.5{height:0.875rem}.h-4{height:1rem}.h-6{height:1.5rem}.h-7{height:1.75rem}.h-9{height:2.25rem}.h-\[100dvh\]{height:100dvh}.h-\[1px\]{height:1px}.h-full{height:100%}.min-h-0{min-height:0px}.w-1\.5{width:0.375rem}.w-10{width:2.5rem}.w-14{width:3.5rem}.w-2{width:0.5rem}.w-3{width:0.75rem}.w-3\.5{width:0.875rem}.w-4{width:1rem}.w-5{width:1.25rem}.w-56{width:14rem}.w-6{width:1.5rem}.w-7{width:1.75rem}.w-72{width:18rem}.w-8{width:2rem}.w-9{width:2.25rem}.w-\[90\%\]{width:90%}.w-full{width:100%}.min-w-0{min-width:0px}.max-w-\[200px\]{max-width:200px}.max-w-md{max-width:28rem}.max-w-xs{max-width:20rem}.flex-1{flex:1 1 0%}.shrink-0{flex-shrink:0}.-translate-x-1\/2{--tw-translate-x:-50%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.translate-x-full{--tw-translate-x:100%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.transform{transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}@keyframes ping{75%, 100%{transform:scale(2);opacity:0}}.animate-ping{animation:ping 1s cubic-bezier(0, 0, 0.2, 1) infinite}@keyframes pulse{50%{opacity:.5}}.animate-pulse{animation:pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite}@keyframes spin{to{transform:rotate(360deg)}}.animate-spin{animation:spin 1s linear infinite}.cursor-pointer{cursor:pointer}.grid-cols-12{grid-template-columns:repeat(12, minmax(0, 1fr))}.grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.flex-col{flex-direction:column}.items-center{align-items:center}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.justify-around{justify-content:space-around}.gap-1\.5{gap:0.375rem}.gap-2{gap:0.5rem}.space-x-0\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-x-reverse:0;margin-right:calc(0.125rem * var(--tw-space-x-reverse));margin-left:calc(0.125rem * calc(1 - var(--tw-space-x-reverse)))}.space-x-1 > :not([hidden]) ~ :not([hidden]){--tw-space-x-reverse:0;margin-right:calc(0.25rem * var(--tw-space-x-reverse));margin-left:calc(0.25rem * calc(1 - var(--tw-space-x-reverse)))}.space-x-1\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-x-reverse:0;margin-right:calc(0.375rem * var(--tw-space-x-reverse));margin-left:calc(0.375rem * calc(1 - var(--tw-space-x-reverse)))}.space-x-2 > :not([hidden]) ~ :not([hidden]){--tw-space-x-reverse:0;margin-right:calc(0.5rem * var(--tw-space-x-reverse));margin-left:calc(0.5rem * calc(1 - var(--tw-space-x-reverse)))}.space-y-1 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.25rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.25rem * var(--tw-space-y-reverse))}.space-y-1\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.375rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.375rem * var(--tw-space-y-reverse))}.space-y-2 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.5rem * var(--tw-space-y-reverse))}.space-y-2\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.625rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.625rem * var(--tw-space-y-reverse))}.overflow-hidden{overflow:hidden}.overflow-x-auto{overflow-x:auto}.overflow-y-auto{overflow-y:auto}.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rounded{border-radius:0.25rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:0.5rem}.rounded-md{border-radius:0.375rem}.rounded-xl{border-radius:0.75rem}.border{border-width:1px}.border-2{border-width:2px}.border-b{border-bottom-width:1px}.border-b-2{border-bottom-width:2px}.border-l{border-left-width:1px}.border-r{border-right-width:1px}.border-t{border-top-width:1px}.border-dashed{border-style:dashed}.border-emerald-500\/20{border-color:rgb(16 185 129 / 0.2)}.border-rose-500{--tw-border-opacity:1;border-color:rgb(244 63 94 / var(--tw-border-opacity, 1))}.border-transparent{border-color:transparent}.border-tv-blue{--tw-border-opacity:1;border-color:rgb(41 98 255 / var(--tw-border-opacity, 1))}.border-tv-blue\/40{border-color:rgb(41 98 255 / 0.4)}.border-tv-blue\/50{border-color:rgb(41 98 255 / 0.5)}.border-tv-border{--tw-border-opacity:1;border-color:rgb(42 46 57 / var(--tw-border-opacity, 1))}.border-tv-border\/70{border-color:rgb(42 46 57 / 0.7)}.border-amber-500\/50{border-color:rgb(245 158 11 / 0.5)}.border-rose-500\/30{border-color:rgb(244 63 94 / 0.3)}.border-tv-blue\/30{border-color:rgb(41 98 255 / 0.3)}.border-amber-500\/30{border-color:rgb(245 158 11 / 0.3)}.border-rose-500\/40{border-color:rgb(244 63 94 / 0.4)}.border-rose-500\/50{border-color:rgb(244 63 94 / 0.5)}.border-t-transparent{border-top-color:transparent}.bg-amber-400{--tw-bg-opacity:1;background-color:rgb(251 191 36 / var(--tw-bg-opacity, 1))}.bg-amber-500\/20{background-color:rgb(245 158 11 / 0.2)}.bg-black\/60{background-color:rgb(0 0 0 / 0.6)}.bg-emerald-400{--tw-bg-opacity:1;background-color:rgb(52 211 153 / var(--tw-bg-opacity, 1))}.bg-emerald-500\/10{background-color:rgb(16 185 129 / 0.1)}.bg-emerald-500\/15{background-color:rgb(16 185 129 / 0.15)}.bg-rose-500{--tw-bg-opacity:1;background-color:rgb(244 63 94 / var(--tw-bg-opacity, 1))}.bg-rose-500\/15{background-color:rgb(244 63 94 / 0.15)}.bg-rose-500\/20{background-color:rgb(244 63 94 / 0.2)}.bg-transparent{background-color:transparent}.bg-tv-bg{--tw-bg-opacity:1;background-color:rgb(19 23 34 / var(--tw-bg-opacity, 1))}.bg-tv-bg\/40{background-color:rgb(19 23 34 / 0.4)}.bg-tv-bg\/50{background-color:rgb(19 23 34 / 0.5)}.bg-tv-bg\/60{background-color:rgb(19 23 34 / 0.6)}.bg-tv-bg\/65{background-color:rgb(19 23 34 / 0.65)}.bg-tv-bg\/80{background-color:rgb(19 23 34 / 0.8)}.bg-tv-blue{--tw-bg-opacity:1;background-color:rgb(41 98 255 / var(--tw-bg-opacity, 1))}.bg-tv-blue\/10{background-color:rgb(41 98 255 / 0.1)}.bg-tv-blue\/15{background-color:rgb(41 98 255 / 0.15)}.bg-tv-border{--tw-bg-opacity:1;background-color:rgb(42 46 57 / var(--tw-bg-opacity, 1))}.bg-tv-panel{--tw-bg-opacity:1;background-color:rgb(30 34 45 / var(--tw-bg-opacity, 1))}.bg-tv-panel\/70{background-color:rgb(30 34 45 / 0.7)}.bg-tv-panel\/95{background-color:rgb(30 34 45 / 0.95)}.bg-tv-red{--tw-bg-opacity:1;background-color:rgb(242 54 69 / var(--tw-bg-opacity, 1))}.bg-yellow-400{--tw-bg-opacity:1;background-color:rgb(250 204 21 / var(--tw-bg-opacity, 1))}.bg-tv-blue\/20{background-color:rgb(41 98 255 / 0.2)}.bg-amber-500\/15{background-color:rgb(245 158 11 / 0.15)}.bg-rose-950\/90{background-color:rgb(76 5 25 / 0.9)}.p-0\.5{padding:0.125rem}.p-1{padding:0.25rem}.p-1\.5{padding:0.375rem}.p-2{padding:0.5rem}.p-2\.5{padding:0.625rem}.p-3{padding:0.75rem}.p-4{padding:1rem}.px-1{padding-left:0.25rem;padding-right:0.25rem}.px-1\.5{padding-left:0.375rem;padding-right:0.375rem}.px-2{padding-left:0.5rem;padding-right:0.5rem}.px-2\.5{padding-left:0.625rem;padding-right:0.625rem}.px-3{padding-left:0.75rem;padding-right:0.75rem}.py-0\.5{padding-top:0.125rem;padding-bottom:0.125rem}.py-1{padding-top:0.25rem;padding-bottom:0.25rem}.py-1\.5{padding-top:0.375rem;padding-bottom:0.375rem}.py-2{padding-top:0.5rem;padding-bottom:0.5rem}.py-2\.5{padding-top:0.625rem;padding-bottom:0.625rem}.py-6{padding-top:1.5rem;padding-bottom:1.5rem}.px-3\.5{padding-left:0.875rem;padding-right:0.875rem}.pb-2{padding-bottom:0.5rem}.pl-1{padding-left:0.25rem}.pr-0\.5{padding-right:0.125rem}.pr-2{padding-right:0.5rem}.pt-2{padding-top:0.5rem}.text-center{text-align:center}.text-right{text-align:right}.font-mono{font-family:JetBrains Mono, monospace}.font-sans{font-family:Inter, sans-serif}.text-\[10px\]{font-size:10px}.text-\[11px\]{font-size:11px}.text-\[8px\]{font-size:8px}.text-\[9px\]{font-size:9px}.text-sm{font-size:0.875rem;line-height:1.25rem}.text-xs{font-size:0.75rem;line-height:1rem}.font-bold{font-weight:700}.font-medium{font-weight:500}.font-semibold{font-weight:600}.uppercase{text-transform:uppercase}.tabular-nums{--tw-numeric-spacing:tabular-nums;font-variant-numeric:var(--tw-ordinal) var(--tw-slashed-zero) var(--tw-numeric-figure) var(--tw-numeric-spacing) var(--tw-numeric-fraction)}.leading-relaxed{line-height:1.625}.leading-snug{line-height:1.375}.tracking-tight{letter-spacing:-0.025em}.tracking-wider{letter-spacing:0.05em}.tracking-wide{letter-spacing:0.025em}.text-amber-400{--tw-text-opacity:1;color:rgb(251 191 36 / var(--tw-text-opacity, 1))}.text-emerald-400{--tw-text-opacity:1;color:rgb(52 211 153 / var(--tw-text-opacity, 1))}.text-fuchsia-400{--tw-text-opacity:1;color:rgb(232 121 249 / var(--tw-text-opacity, 1))}.text-rose-400{--tw-text-opacity:1;color:rgb(251 113 133 / var(--tw-text-opacity, 1))}.text-sky-300{--tw-text-opacity:1;color:rgb(125 211 252 / var(--tw-text-opacity, 1))}.text-tv-blue{--tw-text-opacity:1;color:rgb(41 98 255 / var(--tw-text-opacity, 1))}.text-tv-border{--tw-text-opacity:1;color:rgb(42 46 57 / var(--tw-text-opacity, 1))}.text-tv-green{--tw-text-opacity:1;color:rgb(8 153 129 / var(--tw-text-opacity, 1))}.text-tv-muted{--tw-text-opacity:1;color:rgb(120 123 134 / var(--tw-text-opacity, 1))}.text-tv-text{--tw-text-opacity:1;color:rgb(209 212 220 / var(--tw-text-opacity, 1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.text-tv-red{--tw-text-opacity:1;color:rgb(242 54 69 / var(--tw-text-opacity, 1))}.text-amber-300{--tw-text-opacity:1;color:rgb(252 211 77 / var(--tw-text-opacity, 1))}.text-rose-200{--tw-text-opacity:1;color:rgb(254 205 211 / var(--tw-text-opacity, 1))}.text-rose-300{--tw-text-opacity:1;color:rgb(253 164 175 / var(--tw-text-opacity, 1))}.opacity-90{opacity:0.9}.shadow-2xl{--tw-shadow:0 25px 50px -12px rgb(0 0 0 / 0.25);--tw-shadow-colored:0 25px 50px -12px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-xl{--tw-shadow:0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 20px 25px -5px var(--tw-shadow-color), 0 8px 10px -6px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.backdrop-blur-\[2px\]{--tw-backdrop-blur:blur(2px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.backdrop-blur-md{--tw-backdrop-blur:blur(12px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.transition{transition-property:color, background-color, border-color, fill, stroke, opacity, box-shadow, transform, filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-transform{transition-property:transform;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-all{transition-property:all;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.duration-300{transition-duration:300ms}.hover\:bg-blue-600:hover{--tw-bg-opacity:1;background-color:rgb(37 99 235 / var(--tw-bg-opacity, 1))}.hover\:bg-rose-600:hover{--tw-bg-opacity:1;background-color:rgb(225 29 72 / var(--tw-bg-opacity, 1))}.hover\:bg-tv-hover:hover{--tw-bg-opacity:1;background-color:rgb(42 46 57 / var(--tw-bg-opacity, 1))}.hover\:text-tv-blue:hover{--tw-text-opacity:1;color:rgb(41 98 255 / var(--tw-text-opacity, 1))}.hover\:text-tv-red:hover{--tw-text-opacity:1;color:rgb(242 54 69 / var(--tw-text-opacity, 1))}.hover\:text-white:hover{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.focus\:outline-none:focus{outline:2px solid transparent;outline-offset:2px}.active\:scale-95:active{--tw-scale-x:.95;--tw-scale-y:.95;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}@media (min-width: 640px){.sm\:bottom-4{bottom:1rem}.sm\:inline{display:inline}.sm\:flex{display:flex}.sm\:hidden{display:none}.sm\:h-28{height:7rem}.sm\:w-80{width:20rem}.sm\:max-w-xs{max-width:20rem}.sm\:px-2{padding-left:0.5rem;padding-right:0.5rem}.sm\:px-2\.5{padding-left:0.625rem;padding-right:0.625rem}.sm\:px-3{padding-left:0.75rem;padding-right:0.75rem}.sm\:text-\[11px\]{font-size:11px}.sm\:text-sm{font-size:0.875rem;line-height:1.25rem}.sm\:text-xs{font-size:0.75rem;line-height:1rem}}@media (min-width: 768px){.md\:inline{display:inline}.md\:hidden{display:none}}@media (min-width: 1024px){.lg\:static{position:static}.lg\:hidden{display:none}.lg\:translate-x-0{--tw-translate-x:0px;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}}</style></head>
+<body class="h-[100dvh] w-full flex flex-col text-sm safe-top safe-bottom">
+
+    <!-- Clean & Minimal Top Navigation Bar (TradingView Style) -->
+    <header class="h-11 bg-tv-panel border-b border-tv-border flex items-center justify-between px-2.5 sm:px-3 shrink-0 z-20 gap-2 safe-left safe-right">
+        <!-- Left: Logo & Symbol Switcher -->
+        <div class="flex items-center space-x-2 shrink-0">
+            <div class="flex items-center space-x-1.5 pr-2 border-r border-tv-border shrink-0">
+                <div class="w-6 h-6 rounded-md bg-tv-blue flex items-center justify-center text-white">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="candlestick-chart" aria-hidden="true" class="lucide lucide-candlestick-chart w-3.5 h-3.5"><path d="M9 5v4"></path><rect width="4" height="6" x="7" y="9" rx="1"></rect><path d="M9 15v2"></path><path d="M17 3v2"></path><rect width="4" height="8" x="15" y="5" rx="1"></rect><path d="M17 13v3"></path><path d="M3 3v16a2 2 0 0 0 2 2h16"></path></svg>
+                </div>
+                <span class="font-bold text-white text-xs sm:text-sm tracking-tight hidden sm:inline">ProTrade <span class="text-tv-blue">MT5</span></span>
+            </div>
+
+            <!-- Symbol Switcher -->
+            <div class="flex bg-tv-bg p-0.5 rounded-lg border border-tv-border shrink-0">
+                <button id="btn-sym-BTCUSDT" onclick="switchSymbol('BTCUSDT')" class="sym-btn flex items-center space-x-1 px-2 sm:px-2.5 py-1 rounded-md text-[11px] sm:text-xs font-semibold bg-tv-blue text-white transition">
+                    <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                    <span>BTC/USD</span>
+                </button>
+                <button id="btn-sym-PAXGUSDT" onclick="switchSymbol('PAXGUSDT')" class="sym-btn flex items-center space-x-1 px-2 sm:px-2.5 py-1 rounded-md text-[11px] sm:text-xs font-semibold text-tv-muted hover:text-white transition">
+                    <span class="w-1.5 h-1.5 rounded-full bg-yellow-400"></span>
+                    <span>XAU/USD</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Right: Compact Status, Date/Clock & MT5 Toggle -->
+        <div class="flex items-center space-x-1.5 shrink-0">
+            <div id="market-status-badge" class="flex items-center space-x-1.5 px-2 sm:px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                <span id="market-status-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                <span id="market-status-text" class="hidden md:inline">MARKET OPEN</span>
+                <span id="market-status-short" class="md:hidden">OPEN</span>
+            </div>
+
+            <!-- Minimal Date & Clock -->
+            <div class="flex items-center space-x-1 text-[10px] sm:text-[11px] font-mono bg-tv-bg px-1.5 sm:px-2 py-1 rounded-md border border-tv-border">
+                <span id="date-bkk" class="text-tv-muted hidden sm:inline">จันทร์ 14 ธ.ค. 2569</span>
+                <span class="text-tv-border hidden sm:inline">|</span>
+                <span id="clock-bkk" class="text-white font-semibold tabular-nums">00:01:00 ICT</span>
+                <span id="clock-utc" class="hidden">17:01 UTC</span>
+            </div>
+
+            <!-- Toggle MT5 Panel -->
+            <button onclick="toggleSidebar()" class="lg:hidden flex items-center space-x-1 px-2 py-1.5 rounded-md bg-tv-blue text-white text-xs font-semibold transition active:scale-95">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="sliders-horizontal" aria-hidden="true" class="lucide lucide-sliders-horizontal w-3.5 h-3.5"><path d="M10 5H3"></path><path d="M12 19H3"></path><path d="M14 3v4"></path><path d="M16 17v4"></path><path d="M21 12h-9"></path><path d="M21 19h-5"></path><path d="M21 5h-7"></path><path d="M8 10v4"></path><path d="M8 12H3"></path></svg>
+                <span class="hidden sm:inline">MT5</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Streamlined Sub-Header: Timeframes + Clean Indicator Dropdown -->
+    <div class="h-9 bg-tv-bg border-b border-tv-border px-2.5 sm:px-3 flex items-center justify-between gap-2 shrink-0 z-20 safe-left safe-right">
+        <!-- Timeframes Group -->
+        <div class="flex items-center space-x-0.5 overflow-x-auto no-scrollbar">
+            <button onclick="switchTimeframe('1m')" data-tf="1m" class="tf-btn px-2 py-0.5 rounded text-xs font-semibold bg-tv-blue/15 text-tv-blue">M1</button>
+            <button onclick="switchTimeframe('5m')" data-tf="5m" class="tf-btn px-2 py-0.5 rounded text-xs font-medium text-tv-muted hover:text-white">M5</button>
+            <button onclick="switchTimeframe('15m')" data-tf="15m" class="tf-btn px-2 py-0.5 rounded text-xs font-medium text-tv-muted hover:text-white">M15</button>
+            <button onclick="switchTimeframe('30m')" data-tf="30m" class="tf-btn px-2 py-0.5 rounded text-xs font-medium text-tv-muted hover:text-white">M30</button>
+            <button onclick="switchTimeframe('1h')" data-tf="1h" class="tf-btn px-2 py-0.5 rounded text-xs font-medium text-tv-muted hover:text-white">H1</button>
+            <button onclick="switchTimeframe('4h')" data-tf="4h" class="tf-btn px-2 py-0.5 rounded text-xs font-medium text-tv-muted hover:text-white">H4</button>
+            <button onclick="switchTimeframe('1d')" data-tf="1d" class="tf-btn px-2 py-0.5 rounded text-xs font-medium text-tv-muted hover:text-white">D1</button>
+        </div>
+
+        <!-- Clean Indicators & Tools Dropdown Button -->
+        <div class="relative shrink-0">
+            <button onclick="toggleIndicatorMenu()" class="flex items-center space-x-1.5 px-2.5 py-1 rounded-md bg-tv-panel hover:bg-tv-hover border border-tv-border text-xs font-medium text-white transition">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="layers" aria-hidden="true" class="lucide lucide-layers w-3.5 h-3.5 text-tv-blue"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"></path><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"></path><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"></path></svg>
+                <span>เทคนิค / อินดิเคเตอร์</span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="chevron-down" aria-hidden="true" class="lucide lucide-chevron-down w-3 h-3 text-tv-muted"><path d="m6 9 6 6 6-6"></path></svg>
+            </button>
+
+            <!-- Dropdown Menu for Indicators (Keeps toolbar clutter-free) -->
+            <div id="indicator-dropdown" class="hidden absolute right-0 mt-1.5 w-56 bg-tv-panel border border-tv-border rounded-xl shadow-2xl p-2 z-50 space-y-1">
+                <div class="text-[10px] font-bold text-tv-muted uppercase px-2 py-1">เลือกแสดงบนกราฟ</div>
+                <button id="toggle-smc" onclick="toggleIndicator('smc')" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium bg-tv-blue/15 text-white border border-tv-blue/40">
+                    <span>ICT / SMC (FVG, iFVG, OB)</span>
+                    <span class="text-[10px] text-tv-blue font-bold">ON</span>
+                </button>
+                <button id="toggle-ema" onclick="toggleIndicator('ema')" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium bg-tv-blue/15 text-white border border-tv-blue/40">
+                    <span>EMA (20 / 50 / 200)</span>
+                    <span class="text-[10px] text-tv-blue font-bold">ON</span>
+                </button>
+                <button id="toggle-sr" onclick="toggleIndicator('sr')" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium bg-tv-blue/15 text-white border border-tv-blue/40">
+                    <span>แนวรับ-แนวต้าน (S/R)</span>
+                    <span class="text-[10px] text-tv-blue font-bold">ON</span>
+                </button>
+                <button id="toggle-rsi" onclick="toggleIndicator('rsi')" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium bg-tv-blue/15 text-white border border-tv-blue/40">
+                    <span>RSI (14) Sub-Chart</span>
+                    <span class="text-[10px] text-tv-blue font-bold">ON</span>
+                </button>
+                <button id="toggle-bb" onclick="toggleIndicator('bb')" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium bg-tv-bg text-tv-muted border border-transparent hover:text-white">
+                    <span>Bollinger Bands (20, 2)</span>
+                    <span class="text-[10px]">OFF</span>
+                </button>
+                <button id="toggle-fib" onclick="toggleIndicator('fib')" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium bg-tv-bg text-tv-muted border border-transparent hover:text-white">
+                    <span>Fibonacci Retracement</span>
+                    <span class="text-[10px]">OFF</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Workspace Area -->
+    <div class="flex-1 flex overflow-hidden relative min-h-0">
+
+        <!-- Slim Left Drawing Toolbar (TradingView Style) -->
+        <aside class="w-10 bg-tv-panel border-r border-tv-border hidden sm:flex flex-col items-center py-2.5 space-y-2.5 shrink-0 z-10 safe-left">
+            <button onclick="setTool('crosshair')" id="tool-crosshair" class="tool-btn p-1.5 rounded-md text-tv-blue bg-tv-blue/10" title="เคอร์เซอร์ดูราคา">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="crosshair" aria-hidden="true" class="lucide lucide-crosshair w-4 h-4"><circle cx="12" cy="12" r="10"></circle><line x1="22" x2="18" y1="12" y2="12"></line><line x1="6" x2="2" y1="12" y2="12"></line><line x1="12" x2="12" y1="6" y2="2"></line><line x1="12" x2="12" y1="22" y2="18"></line></svg>
+            </button>
+            <button onclick="setTool('trendline')" id="tool-trendline" class="tool-btn p-1.5 rounded-md text-tv-muted hover:text-white hover:bg-tv-hover" title="วาดเส้น Trendline">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="trending-up" aria-hidden="true" class="lucide lucide-trending-up w-4 h-4"><path d="M16 7h6v6"></path><path d="m22 7-8.5 8.5-5-5L2 17"></path></svg>
+            </button>
+            <button onclick="addHorizontalLine()" class="tool-btn p-1.5 rounded-md text-tv-muted hover:text-white hover:bg-tv-hover" title="วางเส้นแนวราคา">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="minus" aria-hidden="true" class="lucide lucide-minus w-4 h-4"><path d="M5 12h14"></path></svg>
+            </button>
+            <button onclick="clearAllDrawings()" class="tool-btn p-1.5 rounded-md text-tv-muted hover:text-tv-red hover:bg-tv-hover" title="ลบเส้นวาดทั้งหมด">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="trash-2" aria-hidden="true" class="lucide lucide-trash-2 w-4 h-4"><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M3 6h18"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+            </button>
+            <div class="w-5 h-[1px] bg-tv-border"></div>
+            <button onclick="resetChartZoom()" class="tool-btn p-1.5 rounded-md text-tv-muted hover:text-white hover:bg-tv-hover" title="จัดกราฟพอดีจอ">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="maximize-2" aria-hidden="true" class="lucide lucide-maximize-2 w-4 h-4"><path d="M15 3h6v6"></path><path d="m21 3-7 7"></path><path d="m3 21 7-7"></path><path d="M9 21H3v-6"></path></svg>
+            </button>
+        </aside>
+
+        <!-- Center Chart Area -->
+        <main class="flex-1 flex flex-col relative bg-tv-bg overflow-hidden min-w-0 min-h-0">
+            
+            <!-- Minimal Single-Line Price & Signal Summary Bar -->
+            <div class="w-full shrink-0 bg-tv-bg border-b border-tv-border/70 px-2.5 sm:px-3 py-1.5 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar z-10">
+                <!-- Left: Symbol + OHLC -->
+                <div class="flex items-center space-x-2 text-[11px] font-mono tabular-nums shrink-0">
+                    <span id="chart-symbol-title" class="font-sans font-bold text-white text-xs">BTC/USD</span>
+                    <span id="chart-tf-title" class="text-[10px] text-tv-blue font-semibold bg-tv-blue/10 px-1.5 rounded">M1</span>
+                    <span id="tf-strategy-mode" class="hidden">Micro-Scalp</span>
+                    <span id="chart-exchange-title" class="hidden">Crypto Spot</span>
+                    <span id="active-tool-badge" class="hidden text-[10px] px-1.5 py-0.5 rounded bg-tv-blue text-white font-sans font-semibold animate-pulse">คลิกจุดที่ 1 บนกราฟ</span>
+
+                    <div class="flex items-center space-x-1.5 text-tv-muted pl-1">
+                        <span>O <span id="ohlc-o" class="text-tv-text">47664.16</span></span>
+                        <span>H <span id="ohlc-h" class="text-tv-text">47664.16</span></span>
+                        <span>L <span id="ohlc-l" class="text-tv-text">47595.47</span></span>
+                        <span>C <span id="ohlc-c" class="text-white font-semibold">47622.94</span></span>
+                        <span id="ohlc-change" class="hidden md:inline font-semibold text-tv-red">-41.22 (-0.09%)</span>
+                        <span id="ohlc-change-mobile" class="md:hidden font-mono text-[10px] font-semibold tabular-nums text-tv-red">-41.22 (-0.09%)</span>
+                    </div>
+
+                    <!-- Hidden Value Holders for Script Compatibility -->
+                    <div id="ema-legend" class="hidden" style="display: flex;"><span id="val-ema20">47649.10</span><span id="val-ema50">47694.32</span><span id="val-ema200">47799.93</span></div>
+                    <div id="bb-legend" class="hidden" style="display: none;"><span id="val-bb"></span></div>
+                    <div id="rsi-legend" class="hidden" style="display: flex;"><span id="val-rsi">43.9</span></div>
+                </div>
+
+                <!-- Right: Clean Regime & AI Signal Pill -->
+                <div id="pattern-legend" class="flex items-center space-x-1.5 text-[10px] sm:text-[11px] shrink-0">
+                    <span id="regime-badge" class="px-1.5 py-0.2 rounded border font-semibold text-amber-300 bg-amber-500/15 border-amber-500/30">↔️ ไซด์เวย์ (Bounce / Reversal)</span>
+                    <span id="val-pattern" class="px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-bold animate-pulse">[M1] Key Resistance Reject (ชนแนวต้านสำคัญ) • แม่นยำ 90% (SELL @ 47622.94)</span>
+                </div>
+            </div>
+
+            <!-- Compact Economic News Strip (Countdown 10m + Release DateTime + Bias) -->
+            <div id="news-impact-bar" class="w-full shrink-0 bg-tv-panel/95 border-b border-tv-border px-2 sm:px-3 py-1.5 flex items-center justify-between gap-1.5 z-10 overflow-x-auto no-scrollbar">
+                <div class="flex items-center space-x-2 shrink-0 text-[11px]">
+                    <span id="news-status-pill" class="px-1.5 sm:px-2 py-0.5 rounded text-[10px] font-bold tracking-wide bg-tv-blue/20 text-tv-blue border border-tv-blue/30 flex items-center space-x-1 shrink-0">
+                        <span id="news-status-label">📰 ข่าวถัดไป</span>
+                    </span>
+                    <span id="news-timer-prefix" class="hidden">ข่าวออกใน:</span>
+                    <span id="news-countdown-clock" class="font-bold text-white tabular-nums">118:59</span>
+                    <span class="text-tv-border">•</span>
+                    <span id="news-release-datetime" class="font-mono text-[10px] text-sky-300 tabular-nums">14 ธ.ค. 02:00 ICT</span>
+                    <span id="news-bias-badge" class="px-1.5 sm:px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30 shrink-0">▼ คาดการณ์: ลง</span>
+                    <span id="news-asset-tag" class="px-1.5 py-0.2 rounded bg-tv-blue/15 border border-tv-blue/40 font-mono text-[10px] font-bold text-tv-blue">BTC/USD</span>
+                    <span id="news-title-text" class="text-tv-text font-medium truncate max-w-[200px] sm:max-w-xs">FOMC Rate &amp; Fed Balance Sheet Update (รอบตี 2 เวลาไทย)</span>
+                </div>
+
+                <button onclick="triggerTestNews10Min()" class="px-2 py-0.5 rounded bg-tv-bg hover:bg-tv-hover border border-tv-border text-[10px] text-tv-muted hover:text-white transition shrink-0">
+                    ทดสอบข่าว
+                </button>
+            </div>
+
+            <!-- Main Candlestick Chart Container -->
+            <div class="flex-1 relative min-h-0 w-full">
+                <div id="chart-container" class="w-full h-full"><div class="tv-lightweight-charts" style="overflow: hidden; direction: ltr; width: 396px; height: 428px; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;"><table cellspacing="0" style="height: 428px; width: 396px;"><tr><td style="padding: 0px;"></td><td style="padding: 0px; position: relative; width: 322px; height: 400px;"><div style="width: 100%; height: 100%; position: relative; overflow: hidden;"><canvas width="966" height="1200" style="width: 322px; height: 400px; position: absolute; z-index: 1; left: 0px; top: 0px;"></canvas><canvas width="966" height="1200" style="width: 322px; height: 400px; position: absolute; z-index: 2; left: 0px; top: 0px;"></canvas></div></td><td style="padding: 0px;"><div style="height: 400px; overflow: hidden; width: 74px; left: 0px; position: relative;"><canvas width="222" height="1200" style="width: 74px; height: 400px; position: absolute; z-index: 1; left: 0px; top: 0px;"></canvas><canvas width="222" height="1200" style="width: 74px; height: 400px; position: absolute; z-index: 2; left: 0px; top: 0px;"></canvas></div></td></tr><tr><td style="padding: 0px;"></td><td style="height: 28px; padding: 0px; width: 322px;"><div style="width: 100%; height: 100%; position: relative; overflow: hidden;"><canvas width="966" height="84" style="width: 322px; height: 28px; position: absolute; z-index: 1; left: 0px; top: 0px;"></canvas><canvas width="966" height="84" style="width: 322px; height: 28px; position: absolute; z-index: 2; left: 0px; top: 0px;"></canvas></div></td><td style="padding: 0px;"><div style="width: 74px; height: 28px; overflow: hidden;"><canvas width="222" height="84" style="width: 74px; height: 28px;"></canvas></div></td></tr></table></div></div>
+
+                <!-- Live News Impact Alert Banner -->
+                <div id="live-news-chart-alert" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-20 w-[90%] max-w-md bg-tv-panel/95 border border-rose-500 rounded-xl p-3 shadow-2xl backdrop-blur-md">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-[11px] font-bold text-rose-400 flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
+                            ข่าวกำลังมีผลต่อตลาด (LIVE)
+                        </span>
+                        <span id="live-news-remaining" class="font-mono text-[10px] font-bold text-white bg-rose-500/20 px-1.5 py-0.2 rounded">02:59</span>
+                    </div>
+                    <div id="live-news-headline" class="text-xs font-bold text-white mb-0.5">--</div>
+                    <div id="live-news-direction" class="text-[11px] font-semibold text-emerald-400">--</div>
+                </div>
+
+                <!-- Market Closed Overlay -->
+                <div id="market-closed-overlay" class="hidden absolute inset-0 bg-tv-bg/65 backdrop-blur-[2px] flex items-center justify-center z-20 pointer-events-none p-4">
+                    <div class="bg-tv-panel border border-tv-border rounded-xl p-4 max-w-xs text-center shadow-2xl">
+                        <div class="w-9 h-9 rounded-full bg-rose-500/15 text-rose-400 flex items-center justify-center mx-auto mb-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="lock" aria-hidden="true" class="lucide lucide-lock w-4 h-4"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                        </div>
+                        <h3 class="text-white font-bold text-sm mb-1">ตลาดทองคำ (XAU/USD) ปิดทำการ</h3>
+                        <p class="text-xs text-tv-muted leading-relaxed mb-2.5">
+                            ปิดทำการวันเสาร์ - เช้าวันจันทร์ เปิดทำการปกติ จันทร์ 05:00 น. - เสาร์ 04:00 น. (ICT)
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Loading Spinner -->
+                <div id="chart-loader" class="absolute inset-0 bg-tv-bg/80 flex flex-col items-center justify-center z-30 hidden">
+                    <div class="w-7 h-7 border-2 border-tv-blue border-t-transparent rounded-full animate-spin mb-2"></div>
+                    <span class="text-xs text-tv-muted">กำลังโหลดกราฟ...</span>
+                </div>
+            </div>
+
+            <!-- RSI (14) Sub-Chart Pane -->
+            <div id="rsi-pane" class="h-24 sm:h-28 bg-tv-bg border-t border-tv-border relative shrink-0 w-full" style="display: block;">
+                <div class="absolute top-1 left-2.5 z-10 flex items-center space-x-2 pointer-events-none text-[10px] font-mono">
+                    <span class="text-fuchsia-400 font-semibold">RSI (14)</span>
+                    <span id="rsi-pane-val" class="text-white font-bold">43.9</span>
+                    <span id="rsi-zone-badge" class="px-1 rounded text-[9px] bg-tv-panel text-tv-muted">NEUTRAL</span>
+                </div>
+                <div id="rsi-container" class="w-full h-full"><div class="tv-lightweight-charts" style="overflow: hidden; direction: ltr; width: 396px; height: 94px; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;"><table cellspacing="0" style="height: 94px; width: 396px;"><tr><td style="padding: 0px;"></td><td style="padding: 0px; position: relative; width: 342px; height: 94px;"><div style="width: 100%; height: 100%; position: relative; overflow: hidden;"><canvas width="1026" height="282" style="width: 342px; height: 94px; position: absolute; z-index: 1; left: 0px; top: 0px;"></canvas><canvas width="1026" height="282" style="width: 342px; height: 94px; position: absolute; z-index: 2; left: 0px; top: 0px;"></canvas></div></td><td style="padding: 0px;"><div style="height: 94px; overflow: hidden; width: 54px; left: 0px; position: relative;"><canvas width="162" height="282" style="width: 54px; height: 94px; position: absolute; z-index: 1; left: 0px; top: 0px;"></canvas><canvas width="162" height="282" style="width: 54px; height: 94px; position: absolute; z-index: 2; left: 0px; top: 0px;"></canvas></div></td></tr><tr style="display: none;"><td style="padding: 0px;"></td><td style="height: 25px; padding: 0px;"><div style="width: 100%; height: 100%; position: relative; overflow: hidden;"><canvas style="width: 16px; height: 16px; position: absolute; z-index: 1; left: 0px; top: 0px;"></canvas><canvas style="width: 16px; height: 16px; position: absolute; z-index: 2; left: 0px; top: 0px;"></canvas></div></td><td style="padding: 0px;"><div style="width: 25px; height: 100%; overflow: hidden;"><canvas style="width: 16px; height: 16px;"></canvas></div></td></tr></table></div></div>
+            </div>
+
+            <!-- Mobile Bottom Quick Bar -->
+            <div class="sm:hidden h-11 bg-tv-panel border-t border-tv-border flex items-center justify-around px-2 shrink-0 z-20">
+                <button onclick="setTool('crosshair')" class="flex flex-col items-center justify-center text-[10px] text-tv-muted hover:text-tv-blue py-1">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="crosshair" aria-hidden="true" class="lucide lucide-crosshair w-4 h-4 mb-0.5"><circle cx="12" cy="12" r="10"></circle><line x1="22" x2="18" y1="12" y2="12"></line><line x1="6" x2="2" y1="12" y2="12"></line><line x1="12" x2="12" y1="6" y2="2"></line><line x1="12" x2="12" y1="22" y2="18"></line></svg>
+                    <span>เคอร์เซอร์</span>
+                </button>
+                <button onclick="setTool('trendline')" class="flex flex-col items-center justify-center text-[10px] text-tv-muted hover:text-tv-blue py-1">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="trending-up" aria-hidden="true" class="lucide lucide-trending-up w-4 h-4 mb-0.5"><path d="M16 7h6v6"></path><path d="m22 7-8.5 8.5-5-5L2 17"></path></svg>
+                    <span>วาดเส้น</span>
+                </button>
+                <button onclick="clearAllDrawings()" class="flex flex-col items-center justify-center text-[10px] text-tv-muted hover:text-tv-red py-1">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="trash-2" aria-hidden="true" class="lucide lucide-trash-2 w-4 h-4 mb-0.5"><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M3 6h18"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                    <span>ล้างเส้น</span>
+                </button>
+                <button onclick="toggleSidebar()" class="flex flex-col items-center justify-center text-[10px] text-tv-blue font-bold py-1">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="arrow-left-right" aria-hidden="true" class="lucide lucide-arrow-left-right w-4 h-4 mb-0.5"><path d="M8 3 4 7l4 4"></path><path d="M4 7h16"></path><path d="m16 21 4-4-4-4"></path><path d="M20 17H4"></path></svg>
+                    <span>เทรด MT5</span>
+                </button>
+            </div>
+        </main>
+
+        <!-- Mobile Backdrop -->
+        <div id="sidebar-backdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-black/60 z-30 lg:hidden"></div>
+
+        <!-- Clean & Organized Right Sidebar: MT5 Terminal -->
+        <aside id="right-sidebar" class="fixed lg:static inset-y-0 right-0 w-72 sm:w-80 bg-tv-panel border-l border-tv-border flex flex-col shrink-0 z-40 transform lg:translate-x-0 transition-transform duration-300 safe-top safe-bottom safe-right">
+            <!-- MT5 Header -->
+            <div class="h-11 px-3 border-b border-tv-border flex items-center justify-between shrink-0">
+                <span class="font-bold text-xs text-white tracking-wider uppercase flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-tv-blue"></span>
+                    MT5 Terminal
+                </span>
+                <button onclick="toggleSidebar()" class="lg:hidden p-1.5 rounded-lg bg-tv-bg text-tv-muted hover:text-white">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="x" aria-hidden="true" class="lucide lucide-x w-4 h-4"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+                </button>
+            </div>
+
+            <!-- Compact Market Watch -->
+            <div class="p-3 border-b border-tv-border shrink-0 space-y-1.5">
+                <div class="grid grid-cols-12 text-[10px] font-semibold text-tv-muted px-1">
+                    <span class="col-span-4">SYMBOL</span>
+                    <span class="col-span-4 text-right">BID</span>
+                    <span class="col-span-4 text-right">ASK</span>
+                </div>
+
+                <div id="mw-row-BTCUSDT" onclick="switchSymbol('BTCUSDT')" class="grid grid-cols-12 items-center py-2 px-2 rounded-lg bg-tv-bg border border-tv-blue/50 cursor-pointer hover:bg-tv-hover transition">
+                    <div class="col-span-4 flex flex-col">
+                        <span class="font-bold text-xs text-white">BTCUSD</span>
+                        <span id="mw-chg-BTCUSDT" class="text-[10px] font-mono text-tv-red">-0.67%</span>
+                    </div>
+                    <span id="mw-bid-BTCUSDT" class="col-span-4 text-right font-mono text-xs font-semibold tabular-nums text-tv-red">47622.93</span>
+                    <span id="mw-ask-BTCUSDT" class="col-span-4 text-right font-mono text-xs font-semibold tabular-nums text-tv-red">47637.93</span>
+                </div>
+
+                <div id="mw-row-PAXGUSDT" onclick="switchSymbol('PAXGUSDT')" class="grid grid-cols-12 items-center py-2 px-2 rounded-lg bg-tv-bg/40 border border-transparent cursor-pointer hover:bg-tv-hover transition">
+                    <div class="col-span-4 flex flex-col">
+                        <div class="flex items-center space-x-1">
+                            <span class="font-bold text-xs text-white">XAUUSD</span>
+                            <span id="mw-gold-closed-tag" class="text-[8px] px-1 rounded bg-rose-500/20 text-rose-400 font-bold">CLOSED</span>
+                        </div>
+                        <span id="mw-chg-PAXGUSDT" class="text-[10px] font-mono text-tv-green">+0.00%</span>
+                    </div>
+                    <span id="mw-bid-PAXGUSDT" class="col-span-4 text-right font-mono text-xs font-semibold text-tv-green tabular-nums">--</span>
+                    <span id="mw-ask-PAXGUSDT" class="col-span-4 text-right font-mono text-xs font-semibold text-tv-green tabular-nums">--</span>
+                </div>
+            </div>
+
+            <!-- One-Click Trading Box -->
+            <div class="p-3 border-b border-tv-border shrink-0">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-[11px] font-semibold text-tv-muted">ONE-CLICK ORDER</span>
+                    <span id="order-symbol-label" class="text-xs font-bold text-tv-blue font-mono">BTCUSD</span>
+                </div>
+
+                <div class="flex items-center justify-between bg-tv-bg border border-tv-border rounded-lg p-1 mb-2.5">
+                    <button onclick="adjustLot(-0.05)" class="w-8 h-7 rounded bg-tv-panel hover:bg-tv-hover text-white font-bold">-</button>
+                    <div class="flex items-center space-x-1">
+                        <span class="text-[10px] text-tv-muted">LOT</span>
+                        <input id="lot-input" type="number" step="0.01" min="0.01" value="0.10" class="w-14 bg-transparent text-center font-mono text-xs font-bold text-white focus:outline-none">
+                    </div>
+                    <button onclick="adjustLot(0.05)" class="w-8 h-7 rounded bg-tv-panel hover:bg-tv-hover text-white font-bold">+</button>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="btn-sell" onclick="placeOrder('SELL')" class="flex flex-col items-center justify-center py-2 rounded-lg bg-tv-red hover:bg-rose-600 active:scale-95 text-white transition">
+                        <span class="text-[10px] font-bold opacity-90">SELL</span>
+                        <span id="btn-sell-price" class="font-mono text-xs sm:text-sm font-bold tabular-nums">47622.93</span>
+                    </button>
+                    <button id="btn-buy" onclick="placeOrder('BUY')" class="flex flex-col items-center justify-center py-2 rounded-lg bg-tv-blue hover:bg-blue-600 active:scale-95 text-white transition">
+                        <span class="text-[10px] font-bold opacity-90">BUY</span>
+                        <span id="btn-buy-price" class="font-mono text-xs sm:text-sm font-bold tabular-nums">47637.93</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Clean Tab Switcher inside MT5 Sidebar: Positions vs Economic News -->
+            <div class="flex border-b border-tv-border bg-tv-bg/50 px-3 pt-2 gap-2 shrink-0">
+                <button id="tab-btn-pos" onclick="switchSidebarTab('pos')" class="pb-2 text-xs font-bold text-white border-b-2 border-tv-blue transition">
+                    ออเดอร์ (<span id="pos-count">0</span>)
+                </button>
+                <button id="tab-btn-news" onclick="switchSidebarTab('news')" class="pb-2 text-xs font-medium text-tv-muted hover:text-white border-b-2 border-transparent transition">
+                    ปฏิทินข่าว
+                </button>
+            </div>
+
+            <!-- Tab 1: Open Positions -->
+            <div id="tab-pane-pos" class="flex-1 flex flex-col min-h-0 p-3 overflow-hidden">
+                <div class="flex items-center justify-between mb-2 shrink-0">
+                    <span class="text-[11px] text-tv-muted">กำไร / ขาดทุนรวม</span>
+                    <span id="total-pnl" class="text-xs font-mono font-bold text-tv-muted">P/L: $0.00</span>
+                </div>
+                <div id="positions-list" class="flex-1 overflow-y-auto space-y-2 pr-0.5">
+                    <div class="text-center text-xs text-tv-muted py-6 border border-dashed border-tv-border rounded-lg">
+                        ยังไม่มีออเดอร์ที่เปิดอยู่<br>
+                        <span class="text-[10px]">กดปุ่ม BUY หรือ SELL ด้านบนเพื่อจำลองการเทรด</span>
+                    </div></div>
+            </div>
+
+            <!-- Tab 2: Economic News Calendar -->
+            <div id="tab-pane-news" class="hidden flex-1 flex flex-col min-h-0 p-3 overflow-y-auto">
+                <div class="flex items-center justify-between mb-2">
+                    <span id="sidebar-news-header" class="text-[11px] font-semibold text-tv-muted">📰 ปฏิทินข่าว BTC/USD</span>
+                </div>
+                <div id="sidebar-news-list" class="space-y-2">
+                    <div class="p-1.5 rounded bg-tv-bg border border-amber-500/50 text-[10px]">
+                        <div class="flex items-center justify-between mb-0.5">
+                            <span class="font-mono text-sky-300 font-semibold">14 ธ.ค. 02:00 ICT • BTC/USD</span>
+                            <span class="font-bold text-tv-red">▼ ลง</span>
+                        </div>
+                        <div class="text-white font-medium leading-snug">FOMC Rate &amp; Fed Balance Sheet Update (รอบตี 2 เวลาไทย)</div>
+                    </div>
+                
+                    <div class="p-1.5 rounded bg-tv-bg border border-tv-border text-[10px]">
+                        <div class="flex items-center justify-between mb-0.5">
+                            <span class="font-mono text-sky-300 font-semibold">14 ธ.ค. 20:30 ICT • BTC/USD</span>
+                            <span class="font-bold text-tv-green">▲ ขึ้น</span>
+                        </div>
+                        <div class="text-white font-medium leading-snug">US Core CPI &amp; Liquidity Data (ตัวเลขเงินเฟ้อสหรัฐฯ รอบ 20:30 น.)</div>
+                    </div>
+                
+                    <div class="p-1.5 rounded bg-tv-bg border border-tv-border text-[10px]">
+                        <div class="flex items-center justify-between mb-0.5">
+                            <span class="font-mono text-sky-300 font-semibold">14 ธ.ค. 21:30 ICT • BTC/USD</span>
+                            <span class="font-bold text-tv-green">▲ ขึ้น</span>
+                        </div>
+                        <div class="text-white font-medium leading-snug">US Market Open &amp; Spot Bitcoin ETF Flow (เปิดตลาดสหรัฐฯ 21:30 น.)</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Minimal Footer -->
+            <div class="p-2.5 border-t border-tv-border bg-tv-bg/60 text-[11px] flex items-center justify-between gap-2 shrink-0">
+                <div class="flex items-center space-x-1.5">
+                    <span class="text-tv-muted">ปิดตลาดทอง:</span>
+                    <button id="btn-sim-close" onclick="toggleSimulateMarketClose()" class="px-2 py-1 rounded bg-tv-panel hover:bg-tv-hover border border-tv-border text-[11px] font-medium text-amber-400 transition">
+                        จำลองปิด
+                    </button>
+                </div>
+                <button id="btn-download-zip" onclick="downloadAppZip()" class="flex items-center space-x-1 px-2.5 py-1 rounded bg-tv-blue hover:bg-blue-600 active:scale-95 text-white text-[11px] font-semibold transition opacity-70" disabled="">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="file-archive" aria-hidden="true" class="lucide lucide-file-archive w-3.5 h-3.5"><path d="M13.659 22H18a2 2 0 0 0 2-2V8a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 14 2H6a2 2 0 0 0-2 2v11.5"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path><path d="M8 12v-1"></path><path d="M8 18v-2"></path><path d="M8 7V6"></path><circle cx="8" cy="20" r="2"></circle></svg>
+                    <span>โหลด .ZIP</span>
+                </button>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Custom Toast Notification Box -->
+    <div id="toast-container" class="fixed bottom-14 sm:bottom-4 left-4 z-50 flex flex-col space-y-2 pointer-events-none"></div>
+
+    <script>
+        // Initialize Lucide Icons
+        lucide.createIcons();
+
+        // ==========================================
+        // 1. GLOBAL STATE & SYMBOL METADATA
+        // ==========================================
+        const SYMBOL_META = {
+            BTCUSDT: {
+                name: 'BTC/USD',
+                short: 'BTCUSD',
+                exchange: 'Crypto Spot • 24/7',
+                decimals: 2,
+                contractSize: 1,
+                spread: 15.00
+            },
+            PAXGUSDT: {
+                name: 'XAU/USD',
+                short: 'XAUUSD',
+                exchange: 'Gold Spot • Forex',
+                decimals: 2,
+                contractSize: 100,
+                spread: 0.35
+            }
+        };
+
+        const TF_PROFILES = {
+            '1m':  { label: 'M1',  mode: 'Micro-Scalp',    rsiOS: 25, rsiOB: 75, lookback: 20, rr: 1.5, bodyMult: 1.15, wickMult: 2.1 },
+            '5m':  { label: 'M5',  mode: 'Momentum Scalp', rsiOS: 28, rsiOB: 72, lookback: 25, rr: 1.8, bodyMult: 1.15, wickMult: 2.0 },
+            '15m': { label: 'M15', mode: 'Intraday Flow',  rsiOS: 30, rsiOB: 70, lookback: 35, rr: 2.0, bodyMult: 1.10, wickMult: 2.0 },
+            '30m': { label: 'M30', mode: 'Structure Swing',rsiOS: 30, rsiOB: 70, lookback: 45, rr: 2.2, bodyMult: 1.10, wickMult: 1.9 },
+            '1h':  { label: 'H1',  mode: 'Trend Swing',    rsiOS: 30, rsiOB: 70, lookback: 50, rr: 2.3, bodyMult: 1.10, wickMult: 1.9 },
+            '4h':  { label: 'H4',  mode: 'Macro Swing',    rsiOS: 30, rsiOB: 70, lookback: 60, rr: 2.5, bodyMult: 1.05, wickMult: 1.8 },
+            '1d':  { label: 'D1',  mode: 'Position',       rsiOS: 30, rsiOB: 70, lookback: 60, rr: 2.5, bodyMult: 1.05, wickMult: 1.8 }
+        };
+
+        const state = {
+            activeSymbol: 'BTCUSDT',
+            timeframe: '1m',
+            candles: [],
+            prices: {
+                BTCUSDT: { bid: 0, ask: 0, changePct: 0, spread: 15.00 },
+                PAXGUSDT: { bid: 0, ask: 0, changePct: 0, spread: 0.35 }
+            },
+            indicators: {
+                smc: true,
+                ema: true,
+                sr: true,
+                rsi: true,
+                bb: false,
+                fib: false
+            },
+            activeTool: 'crosshair',
+            trendlineStart: null,
+            priceLines: [],
+            trendSeries: [],
+            srLines: [],
+            fibLines: [],
+            smcLines: [],
+            patternLines: [],
+            lastDetectedKey: '',
+            positions: [],
+            simulateGoldClosed: false,
+            isFallbackMode: false,
+            wsKline: null,
+            wsTicker: null,
+            simInterval: null,
+            newsFeed: { BTCUSDT: [], PAXGUSDT: [] },
+            activeNewsIndex: { BTCUSDT: 0, PAXGUSDT: 0 },
+            newsAlert10mFired: { BTCUSDT: false, PAXGUSDT: false },
+            newsAlertLiveFired: { BTCUSDT: false, PAXGUSDT: false }
+        };
+
+        // ==========================================
+        // 2. ECONOMIC NEWS ENGINE (REAL-WORLD MARKET SCHEDULES)
+        // ==========================================
+        // Helper: Find next real-world release timestamp (in Asia/Bangkok ICT) on a trading weekday (Mon-Fri)
+        function getNextRealScheduleTimestamp(bkkHour, bkkMinute) {
+            const now = new Date();
+            // Convert current time to Bangkok wall-clock components
+            const bkkNow = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Bangkok' }));
+            const target = new Date(bkkNow);
+            target.setHours(bkkHour, bkkMinute, 0, 0);
+
+            // If today's release time has already passed (beyond 3-minute live window), advance to tomorrow
+            if (target.getTime() < bkkNow.getTime() - 180000) {
+                target.setDate(target.getDate() + 1);
+            }
+            // Skip Saturday (6) and Sunday (0) when US/Global economic releases are closed
+            while (target.getDay() === 0 || target.getDay() === 6) {
+                target.setDate(target.getDate() + 1);
+            }
+            // Shift back by the difference between local Date interpretation and Bangkok wall-clock
+            const offsetMs = now.getTime() - bkkNow.getTime();
+            return target.getTime() + offsetMs;
+        }
+
+        function initEconomicNews() {
+            // ข่าวจริงฝั่งบิตคอยน์ (BTC/USD) ตามเวลาเปิดตลาดสหรัฐฯ และรอบรายงาน ETF (เวลาไทย ICT)
+            const btcRaw = [
+                {
+                    id: 'btc-1',
+                    title: 'US Core CPI & Liquidity Data (ตัวเลขเงินเฟ้อสหรัฐฯ รอบ 20:30 น.)',
+                    assets: 'BTC/USD',
+                    bias: 'UP',
+                    biasText: '▲ คาดการณ์: ขึ้น',
+                    impactDesc: 'ตัวเลขเงินเฟ้อชะลอตัวตามคาด กระตุ้นเม็ดเงินไหลเข้าสินทรัพย์เสี่ยงและบิตคอยน์',
+                    bkkHour: 20,
+                    bkkMinute: 30,
+                    impactDurationSec: 300
+                },
+                {
+                    id: 'btc-2',
+                    title: 'US Market Open & Spot Bitcoin ETF Flow (เปิดตลาดสหรัฐฯ 21:30 น.)',
+                    assets: 'BTC/USD',
+                    bias: 'UP',
+                    biasText: '▲ คาดการณ์: ขึ้น',
+                    impactDesc: 'ตลาดหุ้นสหรัฐฯ เปิดทำการ วอลุ่มกองทุน Spot BTC ETF สถาบันเริ่มเข้าซื้อขายหนาแน่น',
+                    bkkHour: 21,
+                    bkkMinute: 30,
+                    impactDurationSec: 300
+                },
+                {
+                    id: 'btc-3',
+                    title: 'FOMC Rate & Fed Balance Sheet Update (รอบตี 2 เวลาไทย)',
+                    assets: 'BTC/USD',
+                    bias: 'DOWN',
+                    biasText: '▼ คาดการณ์: ลง',
+                    impactDesc: 'ความผันผวนสูงช่วงแถลงการณ์เฟดและสภาพคล่องดอลลาร์สหรัฐฯ',
+                    bkkHour: 2,
+                    bkkMinute: 0,
+                    impactDurationSec: 300
+                }
+            ];
+
+            // ข่าวจริงฝั่งทองคำ (XAU/USD) ตามปฏิทินเศรษฐกิจสหรัฐฯ มาตรฐาน (เวลาไทย ICT)
+            const xauRaw = [
+                {
+                    id: 'xau-1',
+                    title: 'US Core CPI / Non-Farm Payrolls (NFP) (ประกาศจริง 20:30 น.)',
+                    assets: 'XAU/USD',
+                    bias: 'UP',
+                    biasText: '▲ คาดการณ์: ขึ้น',
+                    impactDesc: 'ข้อมูลเศรษฐกิจสำคัญของสหรัฐฯ รอบ 20:30 น. ส่งผลโดยตรงต่อดอลลาร์และราคาทองคำโลก',
+                    bkkHour: 20,
+                    bkkMinute: 30,
+                    impactDurationSec: 300
+                },
+                {
+                    id: 'xau-2',
+                    title: 'US ISM Services PMI & JOLTS Job Openings (ประกาศจริง 22:00 น.)',
+                    assets: 'XAU/USD',
+                    bias: 'DOWN',
+                    biasText: '▼ คาดการณ์: ลง',
+                    impactDesc: 'ดัชนีภาคบริการและตำแหน่งงานว่างสหรัฐฯ รอบ 22:00 น. สร้างแรงเหวี่ยงให้ XAU/USD',
+                    bkkHour: 22,
+                    bkkMinute: 0,
+                    impactDurationSec: 300
+                },
+                {
+                    id: 'xau-3',
+                    title: 'FOMC Interest Rate Decision (มติดอกเบี้ยเฟด 02:00 น.)',
+                    assets: 'XAU/USD',
+                    bias: 'UP',
+                    biasText: '▲ คาดการณ์: ขึ้น',
+                    impactDesc: 'ประกาศอัตราดอกเบี้ยนโยบายสหรัฐฯ รอบ 02:00 น. (ICT) ตลาดทองคำผันผวนสูงสุด',
+                    bkkHour: 2,
+                    bkkMinute: 0,
+                    impactDurationSec: 300
+                }
+            ];
+
+            // Compute exact upcoming release timestamps and sort chronologically
+            state.newsFeed.BTCUSDT = btcRaw
+                .map(n => ({ ...n, releaseTime: getNextRealScheduleTimestamp(n.bkkHour, n.bkkMinute) }))
+                .sort((a, b) => a.releaseTime - b.releaseTime);
+
+            state.newsFeed.PAXGUSDT = xauRaw
+                .map(n => ({ ...n, releaseTime: getNextRealScheduleTimestamp(n.bkkHour, n.bkkMinute) }))
+                .sort((a, b) => a.releaseTime - b.releaseTime);
+
+            state.activeNewsIndex.BTCUSDT = 0;
+            state.activeNewsIndex.PAXGUSDT = 0;
+            renderSidebarNewsList();
+        }
+
+        function triggerTestNews10Min() {
+            const sym = state.activeSymbol;
+            const list = state.newsFeed[sym];
+            if (!list || !list.length) return;
+
+            const now = Date.now();
+            const currentNews = list[state.activeNewsIndex[sym]];
+            const diffSec = Math.floor((currentNews.releaseTime - now) / 1000);
+
+            if (diffSec > 15) {
+                currentNews.releaseTime = now - 2000;
+                state.newsAlertLiveFired[sym] = false;
+                showToast(`จำลองข่าว ${SYMBOL_META[sym].name}: ${currentNews.title} กำลังมีผล!`, 'error');
+            } else {
+                state.activeNewsIndex[sym] = (state.activeNewsIndex[sym] + 1) % list.length;
+                const nextNews = list[state.activeNewsIndex[sym]];
+                nextNews.releaseTime = now + (9 * 60 + 59) * 1000;
+                state.newsAlert10mFired[sym] = false;
+                state.newsAlertLiveFired[sym] = false;
+                showToast(`เริ่มนับถอยหลัง 10 นาที (${SYMBOL_META[sym].name}): ${nextNews.title}`, 'info');
+            }
+            renderSidebarNewsList();
+            updateNewsTracker();
+        }
+
+        function formatMMSS(totalSec) {
+            const s = Math.max(0, Math.floor(totalSec));
+            const mins = Math.floor(s / 60);
+            const secs = s % 60;
+            return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+
+        function formatNewsDateTime(timestampMs) {
+            const d = new Date(timestampMs);
+            const datePart = d.toLocaleDateString('th-TH', {
+                timeZone: 'Asia/Bangkok',
+                day: '2-digit',
+                month: 'short'
+            });
+            const timePart = d.toLocaleTimeString('en-GB', {
+                timeZone: 'Asia/Bangkok',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false
+            });
+            return `${datePart} ${timePart} ICT`;
+        }
+
+        function updateNewsTracker() {
+            const sym = state.activeSymbol;
+            const list = state.newsFeed[sym];
+            if (!list || !list.length) return;
+
+            const now = Date.now();
+            let news = list[state.activeNewsIndex[sym]];
+            let diffSec = Math.floor((news.releaseTime - now) / 1000);
+
+            if (diffSec < -news.impactDurationSec) {
+                // Re-compute real schedule timestamp for the finished news item so it rolls to next session
+                if (typeof news.bkkHour === 'number') {
+                    news.releaseTime = getNextRealScheduleTimestamp(news.bkkHour, news.bkkMinute);
+                }
+                state.activeNewsIndex[sym] = (state.activeNewsIndex[sym] + 1) % list.length;
+                news = list[state.activeNewsIndex[sym]];
+                state.newsAlert10mFired[sym] = false;
+                state.newsAlertLiveFired[sym] = false;
+                diffSec = Math.floor((news.releaseTime - now) / 1000);
+                renderSidebarNewsList();
+            }
+
+            const bar = document.getElementById('news-impact-bar');
+            const statusPill = document.getElementById('news-status-pill');
+            const statusLabel = document.getElementById('news-status-label');
+            const assetTag = document.getElementById('news-asset-tag');
+            const titleText = document.getElementById('news-title-text');
+            const biasBadge = document.getElementById('news-bias-badge');
+            const timerPrefix = document.getElementById('news-timer-prefix');
+            const countdownClock = document.getElementById('news-countdown-clock');
+            const releaseDateTimeEl = document.getElementById('news-release-datetime');
+            const chartAlert = document.getElementById('live-news-chart-alert');
+
+            if (releaseDateTimeEl) {
+                releaseDateTimeEl.textContent = formatNewsDateTime(news.releaseTime);
+            }
+
+            assetTag.textContent = news.assets;
+            assetTag.className = sym === 'BTCUSDT'
+                ? 'px-1.5 py-0.2 rounded bg-tv-blue/15 border border-tv-blue/40 font-mono text-[10px] font-bold text-tv-blue'
+                : 'px-1.5 py-0.2 rounded bg-amber-500/15 border border-amber-500/40 font-mono text-[10px] font-bold text-amber-300';
+            titleText.textContent = news.title;
+
+            if (news.bias === 'UP') {
+                biasBadge.textContent = news.biasText;
+                biasBadge.className = 'px-1.5 sm:px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shrink-0';
+            } else {
+                biasBadge.textContent = news.biasText;
+                biasBadge.className = 'px-1.5 sm:px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30 shrink-0';
+            }
+
+            if (diffSec <= 0 && diffSec >= -news.impactDurationSec) {
+                const remainImpactSec = news.impactDurationSec + diffSec;
+                bar.className = 'w-full shrink-0 bg-rose-950/60 border-b border-rose-500/60 px-2 sm:px-3 py-1.5 flex items-center justify-between gap-1.5 z-10 overflow-x-auto no-scrollbar';
+                statusPill.className = 'px-1.5 sm:px-2 py-0.5 rounded text-[10px] font-extrabold tracking-wide bg-rose-500 text-white animate-pulse flex items-center space-x-1 shrink-0';
+                statusLabel.textContent = '🔴 กำลังมีผล (LIVE)';
+                timerPrefix.textContent = 'มีผลอีก:';
+                countdownClock.textContent = formatMMSS(remainImpactSec);
+                countdownClock.className = 'font-bold text-rose-400 tabular-nums';
+
+                chartAlert.classList.remove('hidden');
+                document.getElementById('live-news-remaining').textContent = `กำลังมีผล (${formatMMSS(remainImpactSec)})`;
+                document.getElementById('live-news-headline').textContent = `[${news.assets}] ${news.title}`;
+                const dirEl = document.getElementById('live-news-direction');
+                dirEl.textContent = news.impactDesc;
+                dirEl.className = news.bias === 'UP' ? 'font-bold text-emerald-400' : 'font-bold text-rose-400';
+
+                if (!state.newsAlertLiveFired[sym]) {
+                    state.newsAlertLiveFired[sym] = true;
+                    showToast(`🚨 ข่าว ${news.assets} ออกแล้ว! "${news.title}" กำลังมีผลต่อตลาด`, 'error');
+                }
+            } else if (diffSec > 0 && diffSec <= 600) {
+                bar.className = 'w-full shrink-0 bg-amber-950/35 border-b border-amber-500/40 px-2 sm:px-3 py-1.5 flex items-center justify-between gap-1.5 z-10 overflow-x-auto no-scrollbar';
+                statusPill.className = 'px-1.5 sm:px-2 py-0.5 rounded text-[10px] font-bold tracking-wide bg-amber-500/25 text-amber-300 border border-amber-500/50 animate-pulse flex items-center space-x-1 shrink-0';
+                statusLabel.textContent = '⏳ อีก 10 นาทีข่าวออก';
+                timerPrefix.textContent = 'นับถอยหลัง:';
+                countdownClock.textContent = formatMMSS(diffSec);
+                countdownClock.className = 'font-bold text-amber-300 tabular-nums';
+                chartAlert.classList.add('hidden');
+
+                if (!state.newsAlert10mFired[sym]) {
+                    state.newsAlert10mFired[sym] = true;
+                    showToast(`⏳ แจ้งเตือนล่วงหน้า 10 นาที (${news.assets}): ${news.title}`, 'info');
+                }
+            } else {
+                bar.className = 'w-full shrink-0 bg-tv-panel/95 border-b border-tv-border px-2 sm:px-3 py-1.5 flex items-center justify-between gap-1.5 z-10 overflow-x-auto no-scrollbar';
+                statusPill.className = 'px-1.5 sm:px-2 py-0.5 rounded text-[10px] font-bold tracking-wide bg-tv-blue/20 text-tv-blue border border-tv-blue/30 flex items-center space-x-1 shrink-0';
+                statusLabel.textContent = '📰 ข่าวถัดไป';
+                timerPrefix.textContent = 'ข่าวออกใน:';
+                countdownClock.textContent = formatMMSS(diffSec);
+                countdownClock.className = 'font-bold text-white tabular-nums';
+                chartAlert.classList.add('hidden');
+            }
+        }
+
+        function renderSidebarNewsList() {
+            const sym = state.activeSymbol;
+            const list = state.newsFeed[sym] || [];
+            const headerEl = document.getElementById('sidebar-news-header');
+            if (headerEl) {
+                headerEl.textContent = sym === 'BTCUSDT' ? '📰 ปฏิทินข่าว BTC/USD' : '📰 ปฏิทินข่าวทองคำ XAU/USD';
+            }
+
+            const container = document.getElementById('sidebar-news-list');
+            if (!container) return;
+            container.innerHTML = list.map((item, idx) => {
+                const isUp = item.bias === 'UP';
+                const isActive = idx === state.activeNewsIndex[sym];
+                const fullDateTimeStr = formatNewsDateTime(item.releaseTime);
+                return `
+                    <div class="p-1.5 rounded bg-tv-bg border ${isActive ? 'border-amber-500/50' : 'border-tv-border'} text-[10px]">
+                        <div class="flex items-center justify-between mb-0.5">
+                            <span class="font-mono text-sky-300 font-semibold">${fullDateTimeStr} • ${item.assets}</span>
+                            <span class="font-bold ${isUp ? 'text-tv-green' : 'text-tv-red'}">${isUp ? '▲ ขึ้น' : '▼ ลง'}</span>
+                        </div>
+                        <div class="text-white font-medium leading-snug">${item.title}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==========================================
+        // 8. REAL-TIME DATE, CLOCK & NOTIFICATIONS
+        // ==========================================
+        function updateClocks() {
+            const now = new Date();
+            const bkkDate = now.toLocaleDateString('th-TH', {
+                timeZone: 'Asia/Bangkok',
+                weekday: 'short',
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric'
+            });
+
+            const bkkTime = now.toLocaleTimeString('en-GB', { timeZone: 'Asia/Bangkok', hour12: false });
+            const utcTime = now.toLocaleTimeString('en-GB', { timeZone: 'UTC', hour12: false });
+
+            document.getElementById('date-bkk').textContent = bkkDate;
+            document.getElementById('clock-bkk').textContent = `${bkkTime} ICT`;
+            document.getElementById('clock-utc').textContent = `${utcTime.slice(0, 5)} UTC`;
+
+            updateMarketStatusUI();
+            updateNewsTracker();
+        }
+
+        function isGoldMarketOpen() {
+            if (state.simulateGoldClosed) return false;
+            const now = new Date();
+            const day = now.getUTCDay(); // 0 = Sun, 5 = Fri, 6 = Sat
+            const hour = now.getUTCHours();
+
+            // Global Spot Gold / Forex hours:
+            // Closed Friday 21:00 UTC -> Sunday 22:00 UTC
+            if (day === 6) return false; // Saturday closed all day
+            if (day === 5 && hour >= 21) return false; // Friday night closed
+            if (day === 0 && hour < 22) return false; // Sunday closed until 22:00 UTC (05:00 Mon ICT)
+            return true;
+        }
+
+        function isSymbolOpen(sym) {
+            if (sym === 'BTCUSDT') return true; // Crypto runs 24/7
+            return isGoldMarketOpen();
+        }
+
+        function updateMarketStatusUI() {
+            const goldOpen = isGoldMarketOpen();
+            const activeOpen = isSymbolOpen(state.activeSymbol);
+
+            const badge = document.getElementById('market-status-badge');
+            const dot = document.getElementById('market-status-dot');
+            const text = document.getElementById('market-status-text');
+            const shortText = document.getElementById('market-status-short');
+            const overlay = document.getElementById('market-closed-overlay');
+            const goldClosedTag = document.getElementById('mw-gold-closed-tag');
+            const btnSell = document.getElementById('btn-sell');
+            const btnBuy = document.getElementById('btn-buy');
+
+            if (goldClosedTag) {
+                goldClosedTag.classList.toggle('hidden', goldOpen);
+            }
+
+            if (activeOpen) {
+                badge.className = "flex items-center space-x-1.5 px-2 sm:px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
+                dot.className = "w-2 h-2 rounded-full bg-emerald-400 animate-ping";
+                text.textContent = "MARKET OPEN";
+                shortText.textContent = "OPEN";
+                overlay.classList.add('hidden');
+                btnSell.disabled = false;
+                btnBuy.disabled = false;
+                btnSell.classList.remove('opacity-40', 'cursor-not-allowed');
+                btnBuy.classList.remove('opacity-40', 'cursor-not-allowed');
+            } else {
+                badge.className = "flex items-center space-x-1.5 px-2 sm:px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20";
+                dot.className = "w-2 h-2 rounded-full bg-rose-500";
+                text.textContent = "MARKET CLOSED";
+                shortText.textContent = "CLOSED";
+                overlay.classList.remove('hidden');
+                btnSell.disabled = true;
+                btnBuy.disabled = true;
+                btnSell.classList.add('opacity-40', 'cursor-not-allowed');
+                btnBuy.classList.add('opacity-40', 'cursor-not-allowed');
+            }
+        }
+
+        // ==========================================
+        // 3. CHART & RSI INITIALIZATION
+        // ==========================================
+        const chartContainer = document.getElementById('chart-container');
+        const rsiContainer = document.getElementById('rsi-container');
+
+        const chart = LightweightCharts.createChart(chartContainer, {
+            layout: {
+                background: { type: 'solid', color: '#131722' },
+                textColor: '#d1d4dc',
+                fontFamily: "'JetBrains Mono', monospace",
+                fontSize: 11,
+            },
+            grid: {
+                vertLines: { color: 'rgba(42, 46, 57, 0.5)' },
+                horzLines: { color: 'rgba(42, 46, 57, 0.5)' },
+            },
+            crosshair: {
+                mode: LightweightCharts.CrosshairMode.Normal,
+                vertLine: { color: '#758696', width: 1, style: LightweightCharts.LineStyle.Dashed },
+                horzLine: { color: '#758696', width: 1, style: LightweightCharts.LineStyle.Dashed },
+            },
+            rightPriceScale: {
+                borderColor: '#2a2e39',
+                scaleMargins: { top: 0.08, bottom: 0.18 },
+            },
+            timeScale: {
+                borderColor: '#2a2e39',
+                timeVisible: true,
+                secondsVisible: false,
+            },
+            handleScroll: { vertTouchDrag: false },
+        });
+
+        const candleSeries = chart.addCandlestickSeries({
+            upColor: '#089981',
+            downColor: '#f23645',
+            borderVisible: false,
+            wickUpColor: '#089981',
+            wickDownColor: '#f23645',
+        });
+
+        const volumeSeries = chart.addHistogramSeries({
+            priceFormat: { type: 'volume' },
+            priceScaleId: '',
+        });
+        volumeSeries.priceScale().applyOptions({
+            scaleMargins: { top: 0.85, bottom: 0 },
+        });
+
+        // EMA Series
+        const ema20Series = chart.addLineSeries({ color: '#fbbf24', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+        const ema50Series = chart.addLineSeries({ color: '#a855f7', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+        const ema200Series = chart.addLineSeries({ color: '#38bdf8', lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
+
+        // Bollinger Bands Series
+        const bbUpperSeries = chart.addLineSeries({ color: 'rgba(34, 211, 238, 0.6)', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+        const bbLowerSeries = chart.addLineSeries({ color: 'rgba(34, 211, 238, 0.6)', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+
+        // RSI Sub-Chart
+        const rsiChart = LightweightCharts.createChart(rsiContainer, {
+            layout: {
+                background: { type: 'solid', color: '#131722' },
+                textColor: '#787b86',
+                fontFamily: "'JetBrains Mono', monospace",
+                fontSize: 10,
+            },
+            grid: {
+                vertLines: { color: 'rgba(42, 46, 57, 0.4)' },
+                horzLines: { color: 'rgba(42, 46, 57, 0.4)' },
+            },
+            rightPriceScale: {
+                borderColor: '#2a2e39',
+                scaleMargins: { top: 0.1, bottom: 0.1 },
+            },
+            timeScale: {
+                visible: false,
+                borderColor: '#2a2e39',
+            },
+            handleScroll: { vertTouchDrag: false },
+        });
+
+        const rsiSeries = rsiChart.addLineSeries({
+            color: '#e879f9',
+            lineWidth: 1.5,
+            priceLineVisible: false,
+        });
+
+        rsiSeries.createPriceLine({ price: 70, color: 'rgba(242, 54, 69, 0.5)', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: '' });
+        rsiSeries.createPriceLine({ price: 30, color: 'rgba(8, 153, 129, 0.5)', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: '' });
+
+        // Sync TimeScales between Main Chart & RSI
+        chart.timeScale().subscribeVisibleLogicalRangeChange(range => {
+            if (range) rsiChart.timeScale().setVisibleLogicalRange(range);
+        });
+        rsiChart.timeScale().subscribeVisibleLogicalRangeChange(range => {
+            if (range) chart.timeScale().setVisibleLogicalRange(range);
+        });
+
+        // Crosshair OHLC Update & Trendline Drawing Handler
+        chart.subscribeCrosshairMove(param => {
+            if (!param || !param.time || !param.seriesData) return;
+            const bar = param.seriesData.get(candleSeries);
+            if (bar) updateOHLCDisplay(bar);
+        });
+
+        chart.subscribeClick(param => {
+            if (state.activeTool !== 'trendline' || !param.time || !param.point) return;
+            const price = candleSeries.coordinateToPrice(param.point.y);
+            if (price === null) return;
+
+            const badge = document.getElementById('active-tool-badge');
+            if (!state.trendlineStart) {
+                state.trendlineStart = { time: param.time, value: price };
+                badge.textContent = 'โหมดวาดเส้น: คลิกจุดที่ 2 บนกราฟ';
+            } else {
+                const line = chart.addLineSeries({
+                    color: '#2962ff',
+                    lineWidth: 2,
+                    priceLineVisible: false,
+                    lastValueVisible: false,
+                });
+                const pts = [state.trendlineStart, { time: param.time, value: price }].sort((a, b) => a.time - b.time);
+                if (pts[0].time !== pts[1].time) {
+                    line.setData(pts);
+                    state.trendSeries.push(line);
+                    showToast('วาดเส้น Trendline สำเร็จ', 'success');
+                }
+                setTool('crosshair');
+            }
+        });
+
+        function updateOHLCDisplay(bar) {
+            if (!bar) return;
+            const dec = SYMBOL_META[state.activeSymbol].decimals;
+            document.getElementById('ohlc-o').textContent = bar.open.toFixed(dec);
+            document.getElementById('ohlc-h').textContent = bar.high.toFixed(dec);
+            document.getElementById('ohlc-l').textContent = bar.low.toFixed(dec);
+            document.getElementById('ohlc-c').textContent = bar.close.toFixed(dec);
+
+            const diff = bar.close - bar.open;
+            const pct = bar.open !== 0 ? (diff / bar.open) * 100 : 0;
+            const sign = diff >= 0 ? '+' : '';
+            const textStr = `${sign}${diff.toFixed(dec)} (${sign}${pct.toFixed(2)}%)`;
+            const colorClass = diff >= 0 ? 'text-tv-green' : 'text-tv-red';
+
+            const desktopChg = document.getElementById('ohlc-change');
+            const mobileChg = document.getElementById('ohlc-change-mobile');
+            if (desktopChg) {
+                desktopChg.textContent = textStr;
+                desktopChg.className = `hidden md:inline font-semibold ${colorClass}`;
+            }
+            if (mobileChg) {
+                mobileChg.textContent = textStr;
+                mobileChg.className = `md:hidden font-mono text-[10px] font-semibold tabular-nums ${colorClass}`;
+            }
+        }
+
+        // ==========================================
+        // 4. TECHNICAL INDICATORS & AUTO-SCANNER
+        // ==========================================
+        function calcEMA(data, period) {
+            const k = 2 / (period + 1);
+            let ema = data[0].close;
+            return data.map((d, i) => {
+                if (i === 0) return { time: d.time, value: ema };
+                ema = d.close * k + ema * (1 - k);
+                return { time: d.time, value: ema };
+            });
+        }
+
+        function calcBollinger(data, period = 20, mult = 2) {
+            const upper = [], lower = [];
+            for (let i = 0; i < data.length; i++) {
+                if (i < period - 1) continue;
+                const slice = data.slice(i - period + 1, i + 1);
+                const mean = slice.reduce((acc, b) => acc + b.close, 0) / period;
+                const variance = slice.reduce((acc, b) => acc + Math.pow(b.close - mean, 2), 0) / period;
+                const std = Math.sqrt(variance);
+                upper.push({ time: data[i].time, value: mean + mult * std });
+                lower.push({ time: data[i].time, value: mean - mult * std });
+            }
+            return { upper, lower };
+        }
+
+        function calcRSI(data, period = 14) {
+            const rsi = [];
+            let gains = 0, losses = 0;
+            for (let i = 1; i < data.length; i++) {
+                const diff = data[i].close - data[i - 1].close;
+                if (i <= period) {
+                    if (diff >= 0) gains += diff; else losses -= diff;
+                    if (i === period) {
+                        const rs = (gains / period) / ((losses / period) || 0.0001);
+                        rsi.push({ time: data[i].time, value: 100 - 100 / (1 + rs) });
+                    }
+                } else {
+                    const gain = diff >= 0 ? diff : 0;
+                    const loss = diff < 0 ? -diff : 0;
+                    gains = (gains * (period - 1) + gain) / period;
+                    losses = (losses * (period - 1) + loss) / period;
+                    const rs = gains / (losses || 0.0001);
+                    rsi.push({ time: data[i].time, value: 100 - 100 / (1 + rs) });
+                }
+            }
+            return rsi;
+        }
+
+        function clearPatternVisuals() {
+            state.patternLines.forEach(line => {
+                try { candleSeries.removePriceLine(line); } catch (e) {}
+            });
+            state.patternLines = [];
+        }
+
+        // Calculate Average True Range (ATR 14) for Dynamic Volatility-Adjusted SL/TP
+        function calcATR(data, period = 14) {
+            if (!data || data.length < period + 1) return 1;
+            const trs = [];
+            for (let i = 1; i < data.length; i++) {
+                const high = data[i].high;
+                const low = data[i].low;
+                const prevClose = data[i - 1].close;
+                const tr = Math.max(high - low, Math.abs(high - prevClose), Math.abs(low - prevClose));
+                trs.push(tr);
+            }
+            const recentTrs = trs.slice(-period);
+            return recentTrs.reduce((a, b) => a + b, 0) / recentTrs.length;
+        }
+
+        // Detect Current Market Regime (Uptrend / Downtrend / Sideways)
+        function detectMarketRegime(candles, ema20, ema50, ema200, atr) {
+            const curr = candles[candles.length - 1];
+            const e20 = ema20[ema20.length - 1].value;
+            const e50 = ema50[ema50.length - 1].value;
+            const e200 = ema200[ema200.length - 1].value;
+            const e20Prev = ema20[Math.max(0, ema20.length - 6)].value;
+
+            const emaSpread = Math.abs(e20 - e50);
+            const slope = e20 - e20Prev;
+
+            if (curr.close > e200 && e20 > e50 && slope > 0 && emaSpread > atr * 0.25) {
+                return { type: 'UPTREND', label: '📈 เทรนด์ขาขึ้น (Follow Buy)', color: 'text-emerald-400 bg-emerald-500/15 border-emerald-500/30' };
+            } else if (curr.close < e200 && e20 < e50 && slope < 0 && emaSpread > atr * 0.25) {
+                return { type: 'DOWNTREND', label: '📉 เทรนด์ขาลง (Follow Sell)', color: 'text-rose-400 bg-rose-500/15 border-rose-500/30' };
+            }
+            return { type: 'SIDEWAYS', label: '↔️ ไซด์เวย์ (Bounce / Reversal)', color: 'text-amber-300 bg-amber-500/15 border-amber-500/30' };
+        }
+
+        // ==========================================
+        // SMART MONEY CONCEPTS (ICT): FVG, iFVG, OB, LIQUIDITY SWEEP, BOS/CHoCH
+        // ==========================================
+        function analyzeSMCConcepts(candles, atr) {
+            const result = {
+                activeFVG: null,
+                activeIFVG: null,
+                activeOB: null,
+                liquiditySweep: null,
+                structureShift: null
+            };
+            if (!candles || candles.length < 25) return result;
+
+            const n = candles.length;
+            const curr = candles[n - 1];
+            const prev = candles[n - 2];
+
+            // 1. Scan FVG (Fair Value Gap) & iFVG (Inversion FVG) over last 35 candles
+            const lookStart = Math.max(2, n - 35);
+            for (let i = lookStart; i < n - 1; i++) {
+                const c0 = candles[i - 2];
+                const c1 = candles[i - 1];
+                const c2 = candles[i];
+
+                // Bullish FVG: c2.low > c0.high (Imbalance Gap Up)
+                if (c2.low > c0.high && (c2.low - c0.high) >= atr * 0.2) {
+                    const top = c2.low;
+                    const bottom = c0.high;
+                    // Check if inverted (closed below bottom -> becomes Bearish iFVG)
+                    let invertedAt = -1;
+                    for (let j = i + 1; j < n; j++) {
+                        if (candles[j].close < bottom) {
+                            invertedAt = j;
+                            break;
+                        }
+                    }
+                    if (invertedAt === -1) {
+                        result.activeFVG = { type: 'BULL_FVG', top, bottom, mid: (top + bottom) / 2, time: c1.time };
+                    } else if (invertedAt >= n - 6) {
+                        result.activeIFVG = { type: 'BEAR_IFVG', top, bottom, mid: (top + bottom) / 2, time: candles[invertedAt].time };
+                    }
+                }
+
+                // Bearish FVG: c2.high < c0.low (Imbalance Gap Down)
+                if (c2.high < c0.low && (c0.low - c2.high) >= atr * 0.2) {
+                    const top = c0.low;
+                    const bottom = c2.high;
+                    // Check if inverted (closed above top -> becomes Bullish iFVG)
+                    let invertedAt = -1;
+                    for (let j = i + 1; j < n; j++) {
+                        if (candles[j].close > top) {
+                            invertedAt = j;
+                            break;
+                        }
+                    }
+                    if (invertedAt === -1) {
+                        result.activeFVG = { type: 'BEAR_FVG', top, bottom, mid: (top + bottom) / 2, time: c1.time };
+                    } else if (invertedAt >= n - 6) {
+                        result.activeIFVG = { type: 'BULL_IFVG', top, bottom, mid: (top + bottom) / 2, time: candles[invertedAt].time };
+                    }
+                }
+            }
+
+            // 2. Scan Order Block (OB) - Last opposing candle before strong displacement move
+            for (let i = n - 3; i >= Math.max(3, n - 28); i--) {
+                const obCandle = candles[i];
+                const next1 = candles[i + 1];
+                const next2 = candles[i + 2];
+                const moveUp = next2.close - obCandle.open;
+                const moveDown = obCandle.open - next2.close;
+
+                // Bullish Order Block (Last bearish candle before strong rally)
+                if (obCandle.close < obCandle.open && moveUp > atr * 1.4 && next1.close > next1.open) {
+                    if (curr.low >= obCandle.low * 0.999) {
+                        result.activeOB = {
+                            type: 'BULL_OB',
+                            top: Math.max(obCandle.open, obCandle.close),
+                            bottom: obCandle.low,
+                            time: obCandle.time
+                        };
+                        break;
+                    }
+                }
+                // Bearish Order Block (Last bullish candle before strong drop)
+                if (obCandle.close > obCandle.open && moveDown > atr * 1.4 && next1.close < next1.open) {
+                    if (curr.high <= obCandle.high * 1.001) {
+                        result.activeOB = {
+                            type: 'BEAR_OB',
+                            top: obCandle.high,
+                            bottom: Math.min(obCandle.open, obCandle.close),
+                            time: obCandle.time
+                        };
+                        break;
+                    }
+                }
+            }
+
+            // 3. Liquidity Sweep (Stop Hunt above previous swing high or below swing low)
+            const priorSwingSlice = candles.slice(Math.max(0, n - 25), n - 2);
+            if (priorSwingSlice.length > 5) {
+                const prevHigh = Math.max(...priorSwingSlice.map(c => c.high));
+                const prevLow = Math.min(...priorSwingSlice.map(c => c.low));
+
+                // Bullish Liquidity Sweep (Wick swept below prevLow, closed back above prevLow)
+                if ((curr.low < prevLow && curr.close > prevLow) || (prev.low < prevLow && curr.close > prevLow && curr.close > curr.open)) {
+                    result.liquiditySweep = {
+                        type: 'BULL_SWEEP',
+                        level: prevLow,
+                        stopLevel: Math.min(curr.low, prev.low)
+                    };
+                }
+                // Bearish Liquidity Sweep (Wick swept above prevHigh, closed back below prevHigh)
+                else if ((curr.high > prevHigh && curr.close < prevHigh) || (prev.high > prevHigh && curr.close < prevHigh && curr.close < curr.open)) {
+                    result.liquiditySweep = {
+                        type: 'BEAR_SWEEP',
+                        level: prevHigh,
+                        stopLevel: Math.max(curr.high, prev.high)
+                    };
+                }
+            }
+
+            // 4. Break of Structure (BOS) / Change of Character (CHoCH)
+            const microSlice = candles.slice(Math.max(0, n - 12), n - 1);
+            const microHigh = Math.max(...microSlice.map(c => c.high));
+            const microLow = Math.min(...microSlice.map(c => c.low));
+            if (curr.close > microHigh && prev.close <= microHigh) {
+                result.structureShift = { type: 'BULL_BOS', level: microHigh };
+            } else if (curr.close < microLow && prev.close >= microLow) {
+                result.structureShift = { type: 'BEAR_BOS', level: microLow };
+            }
+
+            return result;
+        }
+
+        // Multi-Factor Confluence Scanner (Matches Best Strategy to Current Market Regime + SMC/ICT + ATR)
+        function scanLivePatterns(candles, ema20, ema50, ema200, bb, rsiData) {
+            if (!candles || candles.length < 30) return;
+
+            const dec = SYMBOL_META[state.activeSymbol].decimals;
+            const profile = TF_PROFILES[state.timeframe] || TF_PROFILES['1m'];
+            const tfTag = profile.label;
+            const n = candles.length;
+            const curr = candles[n - 1];
+            const prev = candles[n - 2];
+
+            const atr = calcATR(candles, 14);
+            const regime = detectMarketRegime(candles, ema20, ema50, ema200, atr);
+            const smc = analyzeSMCConcepts(candles, atr);
+
+            const regimeBadge = document.getElementById('regime-badge');
+            if (regimeBadge) {
+                regimeBadge.textContent = regime.label;
+                regimeBadge.className = `px-1.5 py-0.2 rounded border font-semibold ${regime.color}`;
+            }
+
+            const currBody = Math.abs(curr.close - curr.open);
+            const prevBody = Math.abs(prev.close - prev.open);
+            const currRange = Math.max(curr.high - curr.low, 0.0001);
+            const lowerWick = Math.min(curr.open, curr.close) - curr.low;
+            const upperWick = curr.high - Math.max(curr.open, curr.close);
+
+            // Filter out micro-noise candles smaller than 25% of ATR
+            const isSignificantCandle = currRange >= atr * 0.25;
+
+            const lastRsi = rsiData.length ? rsiData[rsiData.length - 1].value : 50;
+            const lastEma20 = ema20.length ? ema20[ema20.length - 1].value : curr.close;
+            const lastEma50 = ema50.length ? ema50[ema50.length - 1].value : curr.close;
+            const prevEma20 = ema20.length > 1 ? ema20[ema20.length - 2].value : lastEma20;
+            const prevEma50 = ema50.length > 1 ? ema50[ema50.length - 2].value : lastEma50;
+            const lastBbUpper = bb.upper.length ? bb.upper[bb.upper.length - 1].value : null;
+            const lastBbLower = bb.lower.length ? bb.lower[bb.lower.length - 1].value : null;
+
+            const recentSlice = candles.slice(-profile.lookback, -1);
+            const swingHigh = Math.max(...recentSlice.map(c => c.high));
+            const swingLow = Math.min(...recentSlice.map(c => c.low));
+            const zoneTol = Math.max(atr * 0.6, (swingHigh - swingLow) * 0.06);
+
+            let detected = null;
+            let confidence = 0;
+
+            // Helper to compute multi-factor confidence score (72% - 98%)
+            const calcConfidence = (side, baseScore, bonusConds) => {
+                let score = baseScore;
+                if ((side === 'BUY' && regime.type === 'UPTREND') || (side === 'SELL' && regime.type === 'DOWNTREND')) score += 9;
+                if (regime.type === 'SIDEWAYS' && bonusConds.nearZone) score += 7;
+                if ((side === 'BUY' && lastRsi < 55) || (side === 'SELL' && lastRsi > 45)) score += 4;
+                if (currRange > atr * 0.85) score += 4;
+                if (bonusConds.smcConfluence) score += 6;
+                return Math.min(98, Math.max(74, score));
+            };
+
+            // PRIORITY 1: SMART MONEY CONCEPTS (ICT) - Liquidity Sweep, iFVG, Order Block, FVG Mitigation
+            if (state.indicators.smc) {
+                // 1. Liquidity Sweep (Stop Hunt Reversal)
+                if (smc.liquiditySweep && smc.liquiditySweep.type === 'BULL_SWEEP' && curr.close > curr.open) {
+                    const risk = Math.max(curr.close - smc.liquiditySweep.stopLevel + atr * 0.25, atr * 0.8);
+                    confidence = calcConfidence('BUY', 84, { nearZone: true, smcConfluence: true });
+                    detected = {
+                        key: `${tfTag}_ICT_SWEEP_BUY_${curr.time}`,
+                        name: `[${tfTag}] ICT Liquidity Sweep (กวาดสภาพคล่องขาขึ้น)`,
+                        short: `${tfTag} LIQ SWEEP`,
+                        side: 'BUY',
+                        color: '#6366f1',
+                        entry: curr.close,
+                        sl: curr.close - risk,
+                        tp: curr.close + risk * profile.rr
+                    };
+                } else if (smc.liquiditySweep && smc.liquiditySweep.type === 'BEAR_SWEEP' && curr.close < curr.open) {
+                    const risk = Math.max(smc.liquiditySweep.stopLevel - curr.close + atr * 0.25, atr * 0.8);
+                    confidence = calcConfidence('SELL', 84, { nearZone: true, smcConfluence: true });
+                    detected = {
+                        key: `${tfTag}_ICT_SWEEP_SELL_${curr.time}`,
+                        name: `[${tfTag}] ICT Liquidity Sweep (กวาดสภาพคล่องขาลง)`,
+                        short: `${tfTag} LIQ SWEEP`,
+                        side: 'SELL',
+                        color: '#6366f1',
+                        entry: curr.close,
+                        sl: curr.close + risk,
+                        tp: curr.close - risk * profile.rr
+                    };
+                }
+                // 2. Inversion Fair Value Gap (iFVG Retest)
+                else if (smc.activeIFVG && smc.activeIFVG.type === 'BULL_IFVG' && curr.low <= smc.activeIFVG.top && curr.close > smc.activeIFVG.bottom && curr.close > curr.open) {
+                    const risk = Math.max(curr.close - smc.activeIFVG.bottom + atr * 0.3, atr * 0.8);
+                    confidence = calcConfidence('BUY', 83, { nearZone: true, smcConfluence: true });
+                    detected = {
+                        key: `${tfTag}_ICT_IFVG_BUY_${curr.time}`,
+                        name: `[${tfTag}] ICT Bullish iFVG (โซนกลับตัว Inversion FVG)`,
+                        short: `${tfTag} BULL iFVG`,
+                        side: 'BUY',
+                        color: '#8b5cf6',
+                        entry: curr.close,
+                        sl: curr.close - risk,
+                        tp: curr.close + risk * profile.rr
+                    };
+                } else if (smc.activeIFVG && smc.activeIFVG.type === 'BEAR_IFVG' && curr.high >= smc.activeIFVG.bottom && curr.close < smc.activeIFVG.top && curr.close < curr.open) {
+                    const risk = Math.max(smc.activeIFVG.top - curr.close + atr * 0.3, atr * 0.8);
+                    confidence = calcConfidence('SELL', 83, { nearZone: true, smcConfluence: true });
+                    detected = {
+                        key: `${tfTag}_ICT_IFVG_SELL_${curr.time}`,
+                        name: `[${tfTag}] ICT Bearish iFVG (โซนกลับตัว Inversion FVG)`,
+                        short: `${tfTag} BEAR iFVG`,
+                        side: 'SELL',
+                        color: '#8b5cf6',
+                        entry: curr.close,
+                        sl: curr.close + risk,
+                        tp: curr.close - risk * profile.rr
+                    };
+                }
+                // 3. Order Block (OB) Tap & Rejection
+                else if (smc.activeOB && smc.activeOB.type === 'BULL_OB' && curr.low <= smc.activeOB.top && curr.close > smc.activeOB.bottom && curr.close > curr.open && regime.type !== 'DOWNTREND') {
+                    const risk = Math.max(curr.close - smc.activeOB.bottom + atr * 0.25, atr * 0.8);
+                    confidence = calcConfidence('BUY', 82, { nearZone: true, smcConfluence: true });
+                    detected = {
+                        key: `${tfTag}_ICT_OB_BUY_${curr.time}`,
+                        name: `[${tfTag}] Bullish Order Block (โซนรายใหญ่เข้าซื้อ OB)`,
+                        short: `${tfTag} BULL OB`,
+                        side: 'BUY',
+                        color: '#06b6d4',
+                        entry: curr.close,
+                        sl: curr.close - risk,
+                        tp: curr.close + risk * profile.rr
+                    };
+                } else if (smc.activeOB && smc.activeOB.type === 'BEAR_OB' && curr.high >= smc.activeOB.bottom && curr.close < smc.activeOB.top && curr.close < curr.open && regime.type !== 'UPTREND') {
+                    const risk = Math.max(smc.activeOB.top - curr.close + atr * 0.25, atr * 0.8);
+                    confidence = calcConfidence('SELL', 82, { nearZone: true, smcConfluence: true });
+                    detected = {
+                        key: `${tfTag}_ICT_OB_SELL_${curr.time}`,
+                        name: `[${tfTag}] Bearish Order Block (โซนรายใหญ่เทขาย OB)`,
+                        short: `${tfTag} BEAR OB`,
+                        side: 'SELL',
+                        color: '#06b6d4',
+                        entry: curr.close,
+                        sl: curr.close + risk,
+                        tp: curr.close - risk * profile.rr
+                    };
+                }
+                // 4. Fair Value Gap (FVG) Fill & Bounce
+                else if (smc.activeFVG && smc.activeFVG.type === 'BULL_FVG' && curr.low <= smc.activeFVG.top && curr.close > smc.activeFVG.bottom && curr.close > curr.open && regime.type !== 'DOWNTREND') {
+                    const risk = Math.max(curr.close - smc.activeFVG.bottom + atr * 0.3, atr * 0.8);
+                    confidence = calcConfidence('BUY', 80, { nearZone: true, smcConfluence: true });
+                    detected = {
+                        key: `${tfTag}_ICT_FVG_BUY_${curr.time}`,
+                        name: `[${tfTag}] Bullish FVG Mitigation (ย่อเติมช่องว่าง FVG)`,
+                        short: `${tfTag} BULL FVG`,
+                        side: 'BUY',
+                        color: '#3b82f6',
+                        entry: curr.close,
+                        sl: curr.close - risk,
+                        tp: curr.close + risk * profile.rr
+                    };
+                } else if (smc.activeFVG && smc.activeFVG.type === 'BEAR_FVG' && curr.high >= smc.activeFVG.bottom && curr.close < smc.activeFVG.top && curr.close < curr.open && regime.type !== 'UPTREND') {
+                    const risk = Math.max(smc.activeFVG.top - curr.close + atr * 0.3, atr * 0.8);
+                    confidence = calcConfidence('SELL', 80, { nearZone: true, smcConfluence: true });
+                    detected = {
+                        key: `${tfTag}_ICT_FVG_SELL_${curr.time}`,
+                        name: `[${tfTag}] Bearish FVG Mitigation (เด้งเติมช่องว่าง FVG)`,
+                        short: `${tfTag} BEAR FVG`,
+                        side: 'SELL',
+                        color: '#3b82f6',
+                        entry: curr.close,
+                        sl: curr.close + risk,
+                        tp: curr.close - risk * profile.rr
+                    };
+                }
+                // 5. Break of Structure (BOS) Momentum
+                else if (smc.structureShift && smc.structureShift.type === 'BULL_BOS' && isSignificantCandle && regime.type === 'UPTREND') {
+                    const risk = Math.max(curr.close - curr.low + atr * 0.4, atr * 0.9);
+                    confidence = calcConfidence('BUY', 79, { nearZone: false, smcConfluence: true });
+                    detected = {
+                        key: `${tfTag}_ICT_BOS_BUY_${curr.time}`,
+                        name: `[${tfTag}] Bullish BOS (เบรกทำลายโครงสร้างขาขึ้น)`,
+                        short: `${tfTag} BULL BOS`,
+                        side: 'BUY',
+                        color: '#10b981',
+                        entry: curr.close,
+                        sl: curr.close - risk,
+                        tp: curr.close + risk * profile.rr
+                    };
+                } else if (smc.structureShift && smc.structureShift.type === 'BEAR_BOS' && isSignificantCandle && regime.type === 'DOWNTREND') {
+                    const risk = Math.max(curr.high - curr.close + atr * 0.4, atr * 0.9);
+                    confidence = calcConfidence('SELL', 79, { nearZone: false, smcConfluence: true });
+                    detected = {
+                        key: `${tfTag}_ICT_BOS_SELL_${curr.time}`,
+                        name: `[${tfTag}] Bearish BOS (เบรกทำลายโครงสร้างขาลง)`,
+                        short: `${tfTag} BEAR BOS`,
+                        side: 'SELL',
+                        color: '#f43f5e',
+                        entry: curr.close,
+                        sl: curr.close + risk,
+                        tp: curr.close - risk * profile.rr
+                    };
+                }
+            }
+
+            // PRIORITY 2: Trend-Pullback & Breakout Setups (Best in UPTREND / DOWNTREND)
+            if (!detected && regime.type === 'UPTREND' && isSignificantCandle) {
+                // Pullback bounce off EMA20/EMA50 dynamic support in Uptrend
+                if (curr.low <= lastEma20 * 1.001 && curr.close > lastEma20 && curr.close > curr.open && lastRsi < profile.rsiOB) {
+                    const sl = Math.min(curr.low, lastEma50) - atr * 0.4;
+                    const risk = Math.max(curr.close - sl, atr * 0.8);
+                    confidence = calcConfidence('BUY', 80, { nearZone: true });
+                    detected = {
+                        key: `${tfTag}_TREND_PULLBACK_BUY_${curr.time}`,
+                        name: `[${tfTag}] EMA Trend Pullback (ย่อซื้อตามเทรนด์ขาขึ้น)`,
+                        short: `${tfTag} TREND PULLBACK`,
+                        side: 'BUY',
+                        color: '#089981',
+                        entry: curr.close,
+                        sl: curr.close - risk,
+                        tp: curr.close + risk * profile.rr
+                    };
+                }
+            } else if (!detected && regime.type === 'DOWNTREND' && isSignificantCandle) {
+                // Pullback rejection off EMA20/EMA50 dynamic resistance in Downtrend
+                if (curr.high >= lastEma20 * 0.999 && curr.close < lastEma20 && curr.close < curr.open && lastRsi > profile.rsiOS) {
+                    const sl = Math.max(curr.high, lastEma50) + atr * 0.4;
+                    const risk = Math.max(sl - curr.close, atr * 0.8);
+                    confidence = calcConfidence('SELL', 80, { nearZone: true });
+                    detected = {
+                        key: `${tfTag}_TREND_PULLBACK_SELL_${curr.time}`,
+                        name: `[${tfTag}] EMA Trend Pullback (เด้งขายตามเทรนด์ขาลง)`,
+                        short: `${tfTag} TREND PULLBACK`,
+                        side: 'SELL',
+                        color: '#f23645',
+                        entry: curr.close,
+                        sl: curr.close + risk,
+                        tp: curr.close - risk * profile.rr
+                    };
+                }
+            }
+
+            // B. High-Conviction Candlestick Reversal / Continuation (Filtered against fighting strong trends)
+            if (!detected && isSignificantCandle) {
+                // 1. Bullish Engulfing (Allowed in Uptrend or Sideways, or Oversold Down)
+                if (prev.close < prev.open && curr.close > curr.open && curr.close >= prev.open && curr.open <= prev.close && currBody > prevBody * profile.bodyMult) {
+                    if (regime.type !== 'DOWNTREND' || lastRsi <= profile.rsiOS) {
+                        const risk = Math.max(curr.close - Math.min(curr.low, prev.low) + atr * 0.25, atr * 0.8);
+                        confidence = calcConfidence('BUY', 78, { nearZone: Math.abs(curr.low - swingLow) <= zoneTol });
+                        detected = {
+                            key: `${tfTag}_BULL_ENGULF_${curr.time}`,
+                            name: `[${tfTag}] Bullish Engulfing (แท่งเทียนกลืนกินขาขึ้น)`,
+                            short: `${tfTag} BULL ENGULF`,
+                            side: 'BUY',
+                            color: '#089981',
+                            entry: curr.close,
+                            sl: curr.close - risk,
+                            tp: curr.close + risk * profile.rr
+                        };
+                    }
+                }
+                // 2. Bearish Engulfing (Allowed in Downtrend or Sideways, or Overbought Up)
+                else if (prev.close > prev.open && curr.close < curr.open && curr.open >= prev.close && curr.close <= prev.open && currBody > prevBody * profile.bodyMult) {
+                    if (regime.type !== 'UPTREND' || lastRsi >= profile.rsiOB) {
+                        const risk = Math.max(Math.max(curr.high, prev.high) - curr.close + atr * 0.25, atr * 0.8);
+                        confidence = calcConfidence('SELL', 78, { nearZone: Math.abs(curr.high - swingHigh) <= zoneTol });
+                        detected = {
+                            key: `${tfTag}_BEAR_ENGULF_${curr.time}`,
+                            name: `[${tfTag}] Bearish Engulfing (แท่งเทียนกลืนกินขาลง)`,
+                            short: `${tfTag} BEAR ENGULF`,
+                            side: 'SELL',
+                            color: '#f23645',
+                            entry: curr.close,
+                            sl: curr.close + risk,
+                            tp: curr.close - risk * profile.rr
+                        };
+                    }
+                }
+                // 3. Hammer Pin Bar (Strong lower wick rejection)
+                else if (lowerWick > currBody * profile.wickMult && upperWick < currRange * 0.25 && (regime.type !== 'DOWNTREND' || lastRsi <= profile.rsiOS + 5)) {
+                    const risk = Math.max(curr.close - curr.low + atr * 0.2, atr * 0.75);
+                    confidence = calcConfidence('BUY', 76, { nearZone: Math.abs(curr.low - swingLow) <= zoneTol });
+                    detected = {
+                        key: `${tfTag}_BULL_PIN_${curr.time}`,
+                        name: `[${tfTag}] Hammer Pin Bar (หางยาวปฏิเสธราคาลง)`,
+                        short: `${tfTag} HAMMER`,
+                        side: 'BUY',
+                        color: '#089981',
+                        entry: curr.close,
+                        sl: curr.close - risk,
+                        tp: curr.close + risk * profile.rr
+                    };
+                }
+                // 4. Shooting Star Pin Bar (Strong upper wick rejection)
+                else if (upperWick > currBody * profile.wickMult && lowerWick < currRange * 0.25 && (regime.type !== 'UPTREND' || lastRsi >= profile.rsiOB - 5)) {
+                    const risk = Math.max(curr.high - curr.close + atr * 0.2, atr * 0.75);
+                    confidence = calcConfidence('SELL', 76, { nearZone: Math.abs(curr.high - swingHigh) <= zoneTol });
+                    detected = {
+                        key: `${tfTag}_BEAR_PIN_${curr.time}`,
+                        name: `[${tfTag}] Shooting Star (หางยาวปฏิเสธราคาขึ้น)`,
+                        short: `${tfTag} SHOOTING STAR`,
+                        side: 'SELL',
+                        color: '#f23645',
+                        entry: curr.close,
+                        sl: curr.close + risk,
+                        tp: curr.close - risk * profile.rr
+                    };
+                }
+            }
+
+            // C. EMA Golden / Death Cross & Mean Reversion (BB / RSI / S&R)
+            if (!detected) {
+                if (prevEma20 <= prevEma50 && lastEma20 > lastEma50) {
+                    const risk = Math.max(curr.close - swingLow, atr * 1.1);
+                    confidence = calcConfidence('BUY', 81, { nearZone: false });
+                    detected = {
+                        key: `${tfTag}_GOLDEN_CROSS_${curr.time}`,
+                        name: `[${tfTag}] EMA Golden Cross (เส้นค่าเฉลี่ยตัดขึ้น)`,
+                        short: `${tfTag} GOLDEN CROSS`,
+                        side: 'BUY',
+                        color: '#fbbf24',
+                        entry: curr.close,
+                        sl: curr.close - risk,
+                        tp: curr.close + risk * (profile.rr * 0.9)
+                    };
+                } else if (prevEma20 >= prevEma50 && lastEma20 < lastEma50) {
+                    const risk = Math.max(swingHigh - curr.close, atr * 1.1);
+                    confidence = calcConfidence('SELL', 81, { nearZone: false });
+                    detected = {
+                        key: `${tfTag}_DEATH_CROSS_${curr.time}`,
+                        name: `[${tfTag}] EMA Death Cross (เส้นค่าเฉลี่ยตัดลง)`,
+                        short: `${tfTag} DEATH CROSS`,
+                        side: 'SELL',
+                        color: '#a855f7',
+                        entry: curr.close,
+                        sl: curr.close + risk,
+                        tp: curr.close - risk * (profile.rr * 0.9)
+                    };
+                } else if (lastBbLower && curr.low <= lastBbLower && curr.close > curr.open && regime.type !== 'DOWNTREND') {
+                    const risk = Math.max(curr.close - curr.low + atr * 0.3, atr * 0.8);
+                    confidence = calcConfidence('BUY', 77, { nearZone: true });
+                    detected = {
+                        key: `${tfTag}_BB_BOUNCE_LOW_${curr.time}`,
+                        name: `[${tfTag}] Bollinger Lower Bounce (เด้งขอบล่าง BB)`,
+                        short: `${tfTag} BB BOUNCE`,
+                        side: 'BUY',
+                        color: '#22d3ee',
+                        entry: curr.close,
+                        sl: curr.close - risk,
+                        tp: Math.max(lastEma20, curr.close + risk * 1.2)
+                    };
+                } else if (lastBbUpper && curr.high >= lastBbUpper && curr.close < curr.open && regime.type !== 'UPTREND') {
+                    const risk = Math.max(curr.high - curr.close + atr * 0.3, atr * 0.8);
+                    confidence = calcConfidence('SELL', 77, { nearZone: true });
+                    detected = {
+                        key: `${tfTag}_BB_REJECT_HIGH_${curr.time}`,
+                        name: `[${tfTag}] Bollinger Upper Reject (ชนขอบบน BB)`,
+                        short: `${tfTag} BB REJECT`,
+                        side: 'SELL',
+                        color: '#22d3ee',
+                        entry: curr.close,
+                        sl: curr.close + risk,
+                        tp: Math.min(lastEma20, curr.close - risk * 1.2)
+                    };
+                } else if (lastRsi <= profile.rsiOS && curr.close > curr.open) {
+                    const risk = Math.max(curr.close - curr.low + atr * 0.35, atr * 0.85);
+                    confidence = calcConfidence('BUY', 75, { nearZone: Math.abs(curr.low - swingLow) <= zoneTol });
+                    detected = {
+                        key: `${tfTag}_RSI_OS_${curr.time}`,
+                        name: `[${tfTag}] RSI Oversold Reversal (${lastRsi.toFixed(1)})`,
+                        short: `${tfTag} RSI OVERSOLD`,
+                        side: 'BUY',
+                        color: '#089981',
+                        entry: curr.close,
+                        sl: curr.close - risk,
+                        tp: Math.max(lastEma20, curr.close + risk * 1.3)
+                    };
+                } else if (lastRsi >= profile.rsiOB && curr.close < curr.open) {
+                    const risk = Math.max(curr.high - curr.close + atr * 0.35, atr * 0.85);
+                    confidence = calcConfidence('SELL', 75, { nearZone: Math.abs(curr.high - swingHigh) <= zoneTol });
+                    detected = {
+                        key: `${tfTag}_RSI_OB_${curr.time}`,
+                        name: `[${tfTag}] RSI Overbought Reversal (${lastRsi.toFixed(1)})`,
+                        short: `${tfTag} RSI OVERBOUGHT`,
+                        side: 'SELL',
+                        color: '#f23645',
+                        entry: curr.close,
+                        sl: curr.close + risk,
+                        tp: Math.min(lastEma20, curr.close - risk * 1.3)
+                    };
+                } else if (Math.abs(curr.low - swingLow) <= zoneTol && curr.close > curr.open && regime.type !== 'DOWNTREND') {
+                    const risk = Math.max(curr.close - swingLow + atr * 0.3, atr * 0.85);
+                    confidence = calcConfidence('BUY', 79, { nearZone: true });
+                    detected = {
+                        key: `${tfTag}_SUP_BOUNCE_${curr.time}`,
+                        name: `[${tfTag}] Key Support Bounce (เด้งแนวรับสำคัญ)`,
+                        short: `${tfTag} SUPPORT`,
+                        side: 'BUY',
+                        color: '#10b981',
+                        entry: curr.close,
+                        sl: curr.close - risk,
+                        tp: curr.close + risk * profile.rr
+                    };
+                } else if (Math.abs(curr.high - swingHigh) <= zoneTol && curr.close < curr.open && regime.type !== 'UPTREND') {
+                    const risk = Math.max(swingHigh - curr.close + atr * 0.3, atr * 0.85);
+                    confidence = calcConfidence('SELL', 79, { nearZone: true });
+                    detected = {
+                        key: `${tfTag}_RES_REJECT_${curr.time}`,
+                        name: `[${tfTag}] Key Resistance Reject (ชนแนวต้านสำคัญ)`,
+                        short: `${tfTag} RESISTANCE`,
+                        side: 'SELL',
+                        color: '#f43f5e',
+                        entry: curr.close,
+                        sl: curr.close + risk,
+                        tp: curr.close - risk * profile.rr
+                    };
+                }
+            }
+
+            const badgeEl = document.getElementById('val-pattern');
+
+            // If pattern is NO LONGER valid on current candle -> Auto-Vanish immediately!
+            if (!detected) {
+                if (state.patternLines.length > 0 || state.lastDetectedKey !== '') {
+                    clearPatternVisuals();
+                    candleSeries.setMarkers([]);
+                    state.lastDetectedKey = '';
+                }
+                if (badgeEl) {
+                    const smcHint = state.indicators.smc && smc.activeFVG ? ` • พบโซน ${smc.activeFVG.type === 'BULL_FVG' ? 'Bull FVG' : 'Bear FVG'}` : '';
+                    badgeEl.textContent = `กรองสัญญาณหลอก (ATR: ${atr.toFixed(dec)})${smcHint} • รอจังหวะเข้าเงื่อนไข`;
+                    badgeEl.className = 'px-1.5 py-0.2 rounded bg-tv-panel text-tv-muted font-medium';
+                }
+                return;
+            }
+
+            // Pattern matches! Draw Marker & Dynamic ATR-Adjusted Entry/TP/SL lines on chart
+            clearPatternVisuals();
+
+            candleSeries.setMarkers([{
+                time: curr.time,
+                position: detected.side === 'BUY' ? 'belowBar' : 'aboveBar',
+                color: detected.color,
+                shape: detected.side === 'BUY' ? 'arrowUp' : 'arrowDown',
+                text: `${detected.short} (${confidence}%)`
+            }]);
+
+            const entryLine = candleSeries.createPriceLine({
+                price: detected.entry,
+                color: detected.color,
+                lineWidth: 2,
+                lineStyle: LightweightCharts.LineStyle.Solid,
+                axisLabelVisible: true,
+                title: `⚡ ${detected.short} [${confidence}%]`
+            });
+
+            const tpLine = candleSeries.createPriceLine({
+                price: detected.tp,
+                color: '#10b981',
+                lineWidth: 1,
+                lineStyle: LightweightCharts.LineStyle.Dotted,
+                axisLabelVisible: true,
+                title: `🎯 TP (ATR)`
+            });
+
+            const slLine = candleSeries.createPriceLine({
+                price: detected.sl,
+                color: '#f43f5e',
+                lineWidth: 1,
+                lineStyle: LightweightCharts.LineStyle.Dotted,
+                axisLabelVisible: true,
+                title: `🛡️ SL (ATR)`
+            });
+
+            state.patternLines.push(entryLine, tpLine, slLine);
+
+            if (badgeEl) {
+                badgeEl.textContent = `${detected.name} • แม่นยำ ${confidence}% (${detected.side} @ ${detected.entry.toFixed(dec)})`;
+                badgeEl.className = detected.side === 'BUY'
+                    ? 'px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold animate-pulse'
+                    : 'px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-bold animate-pulse';
+            }
+
+            if (state.lastDetectedKey !== detected.key) {
+                state.lastDetectedKey = detected.key;
+                showToast(`🎯 สัญญาณแม่นยำ ${confidence}%: ${detected.name}`, detected.side === 'BUY' ? 'success' : 'error');
+            }
+        }
+
+        function updateAllIndicators() {
+            const candles = state.candles;
+            if (!candles || candles.length === 0) return;
+            const dec = SYMBOL_META[state.activeSymbol].decimals;
+
+            // 1. EMA 20 / 50 / 200
+            const ema20 = calcEMA(candles, 20);
+            const ema50 = calcEMA(candles, 50);
+            const ema200 = calcEMA(candles, 200);
+
+            document.getElementById('ema-legend').style.display = state.indicators.ema ? 'flex' : 'none';
+            if (state.indicators.ema) {
+                ema20Series.setData(ema20);
+                ema50Series.setData(ema50);
+                ema200Series.setData(ema200);
+                document.getElementById('val-ema20').textContent = ema20[ema20.length - 1].value.toFixed(dec);
+                document.getElementById('val-ema50').textContent = ema50[ema50.length - 1].value.toFixed(dec);
+                document.getElementById('val-ema200').textContent = ema200[ema200.length - 1].value.toFixed(dec);
+            } else {
+                ema20Series.setData([]);
+                ema50Series.setData([]);
+                ema200Series.setData([]);
+            }
+
+            // 2. Bollinger Bands
+            const bb = calcBollinger(candles, 20, 2);
+            document.getElementById('bb-legend').style.display = state.indicators.bb ? 'flex' : 'none';
+            if (state.indicators.bb && bb.upper.length > 0) {
+                bbUpperSeries.setData(bb.upper);
+                bbLowerSeries.setData(bb.lower);
+                const u = bb.upper[bb.upper.length - 1].value.toFixed(dec);
+                const l = bb.lower[bb.lower.length - 1].value.toFixed(dec);
+                document.getElementById('val-bb').textContent = `${u} / ${l}`;
+            } else {
+                bbUpperSeries.setData([]);
+                bbLowerSeries.setData([]);
+            }
+
+            // 3. RSI (14)
+            const rsiData = calcRSI(candles, 14);
+            document.getElementById('rsi-pane').style.display = state.indicators.rsi ? 'block' : 'none';
+            document.getElementById('rsi-legend').style.display = state.indicators.rsi ? 'flex' : 'none';
+            if (state.indicators.rsi && rsiData.length > 0) {
+                rsiSeries.setData(rsiData);
+                const lastRsi = rsiData[rsiData.length - 1].value;
+                document.getElementById('val-rsi').textContent = lastRsi.toFixed(1);
+                document.getElementById('rsi-pane-val').textContent = lastRsi.toFixed(1);
+
+                const zoneBadge = document.getElementById('rsi-zone-badge');
+                if (lastRsi >= 70) {
+                    zoneBadge.textContent = 'OVERBOUGHT';
+                    zoneBadge.className = 'px-1 rounded text-[9px] bg-rose-500/20 text-rose-400 font-bold';
+                } else if (lastRsi <= 30) {
+                    zoneBadge.textContent = 'OVERSOLD';
+                    zoneBadge.className = 'px-1 rounded text-[9px] bg-emerald-500/20 text-emerald-400 font-bold';
+                } else {
+                    zoneBadge.textContent = 'NEUTRAL';
+                    zoneBadge.className = 'px-1 rounded text-[9px] bg-tv-panel text-tv-muted';
+                }
+            }
+
+            // 4. Auto Support & Resistance (S/R)
+            state.srLines.forEach(l => { try { candleSeries.removePriceLine(l); } catch (e) {} });
+            state.srLines = [];
+            if (state.indicators.sr && candles.length >= 20) {
+                const recent = candles.slice(-50);
+                const resPrice = Math.max(...recent.map(c => c.high));
+                const supPrice = Math.min(...recent.map(c => c.low));
+                state.srLines.push(
+                    candleSeries.createPriceLine({ price: resPrice, color: 'rgba(242, 54, 69, 0.7)', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: 'Resistance' }),
+                    candleSeries.createPriceLine({ price: supPrice, color: 'rgba(8, 153, 129, 0.7)', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: 'Support' })
+                );
+            }
+
+            // 5. Auto Fibonacci Retracement
+            state.fibLines.forEach(l => { try { candleSeries.removePriceLine(l); } catch (e) {} });
+            state.fibLines = [];
+            if (state.indicators.fib && candles.length >= 30) {
+                const recent = candles.slice(-80);
+                const high = Math.max(...recent.map(c => c.high));
+                const low = Math.min(...recent.map(c => c.low));
+                const diff = high - low;
+                const levels = [
+                    { ratio: 0.382, label: 'Fib 38.2%', color: 'rgba(236, 72, 153, 0.6)' },
+                    { ratio: 0.5, label: 'Fib 50.0%', color: 'rgba(236, 72, 153, 0.7)' },
+                    { ratio: 0.618, label: 'Fib 61.8% (Golden)', color: 'rgba(245, 158, 11, 0.85)' }
+                ];
+                levels.forEach(lv => {
+                    state.fibLines.push(candleSeries.createPriceLine({
+                        price: high - diff * lv.ratio,
+                        color: lv.color,
+                        lineWidth: 1,
+                        lineStyle: LightweightCharts.LineStyle.Dotted,
+                        axisLabelVisible: true,
+                        title: lv.label
+                    }));
+                });
+            }
+
+            // 6. Smart Money Concepts (ICT): Active FVG, iFVG, Order Block (OB) Zone Lines
+            state.smcLines.forEach(l => { try { candleSeries.removePriceLine(l); } catch (e) {} });
+            state.smcLines = [];
+            if (state.indicators.smc && candles.length >= 25) {
+                const atr = calcATR(candles, 14);
+                const smc = analyzeSMCConcepts(candles, atr);
+
+                if (smc.activeFVG) {
+                    const isBull = smc.activeFVG.type === 'BULL_FVG';
+                    const fvgColor = isBull ? 'rgba(59, 130, 246, 0.75)' : 'rgba(249, 115, 22, 0.75)';
+                    state.smcLines.push(
+                        candleSeries.createPriceLine({ price: smc.activeFVG.top, color: fvgColor, lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: `${isBull ? 'Bull' : 'Bear'} FVG Top` }),
+                        candleSeries.createPriceLine({ price: smc.activeFVG.bottom, color: fvgColor, lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: `${isBull ? 'Bull' : 'Bear'} FVG Low` })
+                    );
+                }
+
+                if (smc.activeIFVG) {
+                    const isBull = smc.activeIFVG.type === 'BULL_IFVG';
+                    const ifvgColor = 'rgba(139, 92, 246, 0.85)';
+                    state.smcLines.push(
+                        candleSeries.createPriceLine({ price: smc.activeIFVG.mid, color: ifvgColor, lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dotted, axisLabelVisible: true, title: `${isBull ? 'Bull' : 'Bear'} iFVG Zone` })
+                    );
+                }
+
+                if (smc.activeOB) {
+                    const isBull = smc.activeOB.type === 'BULL_OB';
+                    const obColor = 'rgba(6, 182, 212, 0.85)';
+                    state.smcLines.push(
+                        candleSeries.createPriceLine({ price: isBull ? smc.activeOB.top : smc.activeOB.bottom, color: obColor, lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Solid, axisLabelVisible: true, title: `${isBull ? 'Bullish OB' : 'Bearish OB'}` })
+                    );
+                }
+            }
+
+            // 7. Run Live Pattern Auto-Scanner (Shows when matched, vanishes when invalidated)
+            scanLivePatterns(candles, ema20, ema50, ema200, bb, rsiData);
+        }
+
+        function generateFallbackCandles(symbol, tf) {
+            const basePrice = symbol === 'BTCUSDT' ? 96450.00 : 2745.50;
+            const volatility = symbol === 'BTCUSDT' ? 120 : 3.5;
+            const tfSeconds = { '1m': 60, '5m': 300, '15m': 900, '30m': 1800, '1h': 3600, '4h': 14400, '1d': 86400 }[tf] || 60;
+            const nowSec = Math.floor(Date.now() / 1000);
+            const candles = [];
+            const volumes = [];
+            let price = basePrice - (volatility * 15);
+
+            for (let i = 250; i >= 0; i--) {
+                const time = nowSec - (i * tfSeconds);
+                const change = (Math.random() - 0.48) * volatility;
+                const open = price;
+                const close = open + change;
+                const high = Math.max(open, close) + Math.random() * (volatility * 0.6);
+                const low = Math.min(open, close) - Math.random() * (volatility * 0.6);
+                const vol = Math.random() * 100 + 20;
+
+                candles.push({ time, open, high, low, close });
+                volumes.push({
+                    time,
+                    value: vol,
+                    color: close >= open ? 'rgba(8, 153, 129, 0.35)' : 'rgba(242, 54, 69, 0.35)'
+                });
+                price = close;
+            }
+            return { candles, volumes };
+        }
+
+        function startFallbackTicker() {
+            if (state.simInterval) clearInterval(state.simInterval);
+            // Initialize both prices if 0
+            if (state.prices.BTCUSDT.bid === 0) updateMarketWatchPrice('BTCUSDT', 96450.00, 1.45);
+            if (state.prices.PAXGUSDT.bid === 0) updateMarketWatchPrice('PAXGUSDT', 2745.50, 0.62);
+
+            state.simInterval = setInterval(() => {
+                // Update BTC 24/7
+                const btcLast = state.prices.BTCUSDT.bid || 96450;
+                const btcNew = btcLast + (Math.random() - 0.5) * 25;
+                updateMarketWatchPrice('BTCUSDT', btcNew, 1.45);
+
+                // Update XAU only if Gold Market is Open
+                if (isGoldMarketOpen()) {
+                    const xauLast = state.prices.PAXGUSDT.bid || 2745.50;
+                    const xauNew = xauLast + (Math.random() - 0.5) * 0.8;
+                    updateMarketWatchPrice('PAXGUSDT', xauNew, 0.62);
+                }
+
+                // Update active chart last candle if open
+                if (isSymbolOpen(state.activeSymbol) && state.candles.length > 0) {
+                    const lastBar = { ...state.candles[state.candles.length - 1] };
+                    const newPrice = state.prices[state.activeSymbol].bid;
+                    lastBar.close = newPrice;
+                    lastBar.high = Math.max(lastBar.high, newPrice);
+                    lastBar.low = Math.min(lastBar.low, newPrice);
+                    state.candles[state.candles.length - 1] = lastBar;
+                    candleSeries.update(lastBar);
+                    updateOHLCDisplay(lastBar);
+                    updateAllIndicators();
+                }
+            }, 1000);
+        }
+
+        async function loadHistoricalData(symbol, tf) {
+            const loader = document.getElementById('chart-loader');
+            loader.classList.remove('hidden');
+
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 4500);
+                const res = await fetch(`https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${tf}&limit=250`, { signal: controller.signal });
+                clearTimeout(timeoutId);
+
+                if (!res.ok) throw new Error('API Error');
+                const data = await res.json();
+
+                state.isFallbackMode = false;
+                const candles = [];
+                const volumes = [];
+
+                data.forEach(d => {
+                    const time = Math.floor(d[0] / 1000);
+                    const open = parseFloat(d[1]);
+                    const high = parseFloat(d[2]);
+                    const low = parseFloat(d[3]);
+                    const close = parseFloat(d[4]);
+                    const vol = parseFloat(d[5]);
+
+                    candles.push({ time, open, high, low, close });
+                    volumes.push({
+                        time,
+                        value: vol,
+                        color: close >= open ? 'rgba(8, 153, 129, 0.35)' : 'rgba(242, 54, 69, 0.35)'
+                    });
+                });
+
+                state.candles = candles;
+                candleSeries.setData(candles);
+                volumeSeries.setData(volumes);
+                updateAllIndicators();
+
+                const lastBar = candles[candles.length - 1];
+                updateOHLCDisplay(lastBar);
+                updateMarketWatchPrice(symbol, lastBar.close);
+
+                chart.timeScale().fitContent();
+                connectKlineWebSocket(symbol, tf);
+            } catch (err) {
+                // Fallback to realistic live simulation if external API is unreachable
+                state.isFallbackMode = true;
+                const { candles, volumes } = generateFallbackCandles(symbol, tf);
+                state.candles = candles;
+                candleSeries.setData(candles);
+                volumeSeries.setData(volumes);
+                updateAllIndicators();
+
+                const lastBar = candles[candles.length - 1];
+                updateOHLCDisplay(lastBar);
+                updateMarketWatchPrice(symbol, lastBar.close);
+                chart.timeScale().fitContent();
+                startFallbackTicker();
+            } finally {
+                loader.classList.add('hidden');
+                updateMarketStatusUI();
+            }
+        }
+
+        function connectKlineWebSocket(symbol, tf) {
+            if (state.wsKline) {
+                state.wsKline.close();
+                state.wsKline = null;
+            }
+
+            if (!isSymbolOpen(symbol)) return;
+
+            try {
+                const ws = new WebSocket(`wss://stream.binance.com:9443/ws/${symbol.toLowerCase()}@kline_${tf}`);
+                ws.onmessage = (event) => {
+                    if (!isSymbolOpen(symbol)) {
+                        ws.close();
+                        return;
+                    }
+                    const msg = JSON.parse(event.data);
+                    const k = msg.k;
+                    const bar = {
+                        time: Math.floor(k.t / 1000),
+                        open: parseFloat(k.o),
+                        high: parseFloat(k.h),
+                        low: parseFloat(k.l),
+                        close: parseFloat(k.c),
+                    };
+
+                    candleSeries.update(bar);
+                    volumeSeries.update({
+                        time: bar.time,
+                        value: parseFloat(k.v),
+                        color: bar.close >= bar.open ? 'rgba(8, 153, 129, 0.35)' : 'rgba(242, 54, 69, 0.35)'
+                    });
+
+                    if (state.candles.length > 0 && state.candles[state.candles.length - 1].time === bar.time) {
+                        state.candles[state.candles.length - 1] = bar;
+                    } else {
+                        state.candles.push(bar);
+                    }
+                    updateOHLCDisplay(bar);
+                    updateAllIndicators();
+                };
+                ws.onerror = () => startFallbackTicker();
+                state.wsKline = ws;
+            } catch (e) {
+                startFallbackTicker();
+            }
+        }
+
+        function connectMarketWatchStreams() {
+            try {
+                const ws = new WebSocket('wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/paxgusdt@ticker');
+                ws.onmessage = (event) => {
+                    const payload = JSON.parse(event.data);
+                    const data = payload.data;
+                    if (!data) return;
+                    const sym = data.s;
+                    const price = parseFloat(data.c);
+                    const pct = parseFloat(data.P);
+
+                    if (sym === 'PAXGUSDT' && !isGoldMarketOpen()) return;
+                    updateMarketWatchPrice(sym, price, pct);
+                };
+                ws.onerror = () => startFallbackTicker();
+                state.wsTicker = ws;
+            } catch (e) {
+                startFallbackTicker();
+            }
+        }
+
+        function updateMarketWatchPrice(sym, price, pctChange = null) {
+            const meta = SYMBOL_META[sym];
+            const spread = state.prices[sym].spread;
+            const prevBid = state.prices[sym].bid;
+
+            const bid = price;
+            const ask = price + spread;
+
+            state.prices[sym].bid = bid;
+            state.prices[sym].ask = ask;
+            if (pctChange !== null) state.prices[sym].changePct = pctChange;
+
+            const bidEl = document.getElementById(`mw-bid-${sym}`);
+            const askEl = document.getElementById(`mw-ask-${sym}`);
+            const chgEl = document.getElementById(`mw-chg-${sym}`);
+
+            const colorClass = bid >= prevBid ? 'text-tv-green' : 'text-tv-red';
+            if (bidEl) {
+                bidEl.textContent = bid.toFixed(meta.decimals);
+                bidEl.className = `col-span-4 text-right font-mono text-xs font-semibold tabular-nums ${colorClass}`;
+            }
+            if (askEl) {
+                askEl.textContent = ask.toFixed(meta.decimals);
+                askEl.className = `col-span-4 text-right font-mono text-xs font-semibold tabular-nums ${colorClass}`;
+            }
+            if (chgEl && pctChange !== null) {
+                const sign = pctChange >= 0 ? '+' : '';
+                chgEl.textContent = `${sign}${pctChange.toFixed(2)}%`;
+                chgEl.className = `text-[10px] font-mono ${pctChange >= 0 ? 'text-tv-green' : 'text-tv-red'}`;
+            }
+
+            if (sym === state.activeSymbol) {
+                document.getElementById('btn-sell-price').textContent = bid.toFixed(meta.decimals);
+                document.getElementById('btn-buy-price').textContent = ask.toFixed(meta.decimals);
+            }
+
+            renderPositions();
+        }
+
+        // ==========================================
+        // 5. MT5 ONE-CLICK TRADING & POSITIONS
+        // ==========================================
+        function adjustLot(delta) {
+            const input = document.getElementById('lot-input');
+            let val = parseFloat(input.value) || 0.01;
+            val = Math.max(0.01, Math.round((val + delta) * 100) / 100);
+            input.value = val.toFixed(2);
+        }
+
+        function placeOrder(side) {
+            const sym = state.activeSymbol;
+            if (!isSymbolOpen(sym)) {
+                showToast('ไม่สามารถเปิดออเดอร์ได้ เนื่องจากตลาดปิดทำการ', 'error');
+                return;
+            }
+
+            const lot = parseFloat(document.getElementById('lot-input').value) || 0.10;
+            const entryPrice = side === 'BUY' ? state.prices[sym].ask : state.prices[sym].bid;
+
+            if (!entryPrice || entryPrice <= 0) {
+                showToast('กรุณารอสักครู่ กำลังโหลดราคาตลาด...', 'error');
+                return;
+            }
+
+            const pos = {
+                id: Date.now(),
+                symbol: sym,
+                side,
+                lot,
+                entryPrice,
+                line: null
+            };
+
+            pos.line = candleSeries.createPriceLine({
+                price: entryPrice,
+                color: side === 'BUY' ? '#2962ff' : '#f23645',
+                lineWidth: 1,
+                lineStyle: LightweightCharts.LineStyle.Dashed,
+                axisLabelVisible: true,
+                title: `${side} ${lot} @ ${entryPrice.toFixed(2)}`,
+            });
+
+            state.positions.push(pos);
+            renderPositions();
+            showToast(`เปิดออเดอร์ ${side} ${SYMBOL_META[sym].short} (${lot} Lot) ที่ ${entryPrice.toFixed(2)}`, 'success');
+        }
+
+        function closePosition(id) {
+            const idx = state.positions.findIndex(p => p.id === id);
+            if (idx === -1) return;
+
+            const pos = state.positions[idx];
+            if (!isSymbolOpen(pos.symbol)) {
+                showToast('ไม่สามารถปิดออเดอร์ได้ เนื่องจากตลาดปิดทำการ', 'error');
+                return;
+            }
+
+            if (pos.line) candleSeries.removePriceLine(pos.line);
+            const pnl = calculatePositionPnL(pos);
+            state.positions.splice(idx, 1);
+            renderPositions();
+            showToast(`ปิดออเดอร์ ${pos.side} ${SYMBOL_META[pos.symbol].short} | กำไร/ขาดทุน: ${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)}`, pnl >= 0 ? 'success' : 'error');
+        }
+
+        function calculatePositionPnL(pos) {
+            const currentPrice = pos.side === 'BUY' ? state.prices[pos.symbol].bid : state.prices[pos.symbol].ask;
+            if (!currentPrice) return 0;
+            const diff = pos.side === 'BUY' ? (currentPrice - pos.entryPrice) : (pos.entryPrice - currentPrice);
+            const contract = SYMBOL_META[pos.symbol].contractSize;
+            return diff * pos.lot * contract;
+        }
+
+        function renderPositions() {
+            const container = document.getElementById('positions-list');
+            const countEl = document.getElementById('pos-count');
+            const totalPnlEl = document.getElementById('total-pnl');
+
+            countEl.textContent = state.positions.length;
+
+            if (state.positions.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center text-xs text-tv-muted py-6 border border-dashed border-tv-border rounded-lg">
+                        ยังไม่มีออเดอร์ที่เปิดอยู่<br>
+                        <span class="text-[10px]">กดปุ่ม BUY หรือ SELL ด้านบนเพื่อจำลองการเทรด</span>
+                    </div>`;
+                totalPnlEl.textContent = 'P/L: $0.00';
+                totalPnlEl.className = 'text-xs font-mono font-bold text-tv-muted';
+                return;
+            }
+
+            let totalPnL = 0;
+            container.innerHTML = state.positions.map(pos => {
+                const pnl = calculatePositionPnL(pos);
+                totalPnL += pnl;
+                const meta = SYMBOL_META[pos.symbol];
+                const isProfit = pnl >= 0;
+                const sideBadge = pos.side === 'BUY'
+                    ? 'bg-blue-500/20 text-blue-400 border-blue-500/30'
+                    : 'bg-rose-500/20 text-rose-400 border-rose-500/30';
+
+                return `
+                    <div class="p-2 rounded-lg bg-tv-bg border border-tv-border flex items-center justify-between">
+                        <div>
+                            <div class="flex items-center space-x-1.5">
+                                <span class="font-bold text-xs text-white">${meta.short}</span>
+                                <span class="text-[10px] px-1.5 py-0.2 rounded border font-semibold ${sideBadge}">${pos.side} ${pos.lot}</span>
+                            </div>
+                            <div class="text-[10px] text-tv-muted font-mono mt-0.5">Entry: ${pos.entryPrice.toFixed(meta.decimals)}</div>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span class="font-mono text-xs font-bold tabular-nums ${isProfit ? 'text-tv-green' : 'text-tv-red'}">
+                                ${isProfit ? '+' : ''}$${pnl.toFixed(2)}
+                            </span>
+                            <button onclick="closePosition(${pos.id})" class="p-1 rounded bg-tv-panel hover:bg-rose-500/20 text-tv-muted hover:text-rose-400 transition" title="ปิดออเดอร์">
+                                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+            totalPnlEl.textContent = `P/L: ${totalPnL >= 0 ? '+' : ''}$${totalPnL.toFixed(2)}`;
+            totalPnlEl.className = `text-xs font-mono font-bold ${totalPnL >= 0 ? 'text-tv-green' : 'text-tv-red'}`;
+        }
+
+        // ==========================================
+        // 6. UI CONTROLS & INTERACTIONS
+        // ==========================================
+        function switchSymbol(sym) {
+            if (state.activeSymbol === sym) return;
+            state.activeSymbol = sym;
+            const meta = SYMBOL_META[sym];
+
+            document.querySelectorAll('.sym-btn').forEach(btn => {
+                btn.className = "sym-btn flex items-center space-x-1.5 px-2.5 py-1 rounded-md text-xs font-semibold text-tv-muted hover:text-white transition";
+            });
+            document.getElementById(`btn-sym-${sym}`).className = "sym-btn flex items-center space-x-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-tv-blue text-white transition";
+
+            document.getElementById('mw-row-BTCUSDT').className = sym === 'BTCUSDT'
+                ? "grid grid-cols-12 items-center py-2 px-1.5 my-1 rounded-lg bg-tv-bg/80 border border-tv-blue/40 cursor-pointer hover:bg-tv-hover transition"
+                : "grid grid-cols-12 items-center py-2 px-1.5 my-1 rounded-lg bg-tv-bg/40 border border-transparent cursor-pointer hover:bg-tv-hover transition";
+            document.getElementById('mw-row-PAXGUSDT').className = sym === 'PAXGUSDT'
+                ? "grid grid-cols-12 items-center py-2 px-1.5 rounded-lg bg-tv-bg/80 border border-tv-blue/40 cursor-pointer hover:bg-tv-hover transition"
+                : "grid grid-cols-12 items-center py-2 px-1.5 rounded-lg bg-tv-bg/40 border border-transparent cursor-pointer hover:bg-tv-hover transition";
+
+            document.getElementById('chart-symbol-title').textContent = meta.name;
+            document.getElementById('chart-exchange-title').textContent = meta.exchange;
+            document.getElementById('order-symbol-label').textContent = meta.short;
+
+            if (state.prices[sym].bid > 0) {
+                document.getElementById('btn-sell-price').textContent = state.prices[sym].bid.toFixed(meta.decimals);
+                document.getElementById('btn-buy-price').textContent = state.prices[sym].ask.toFixed(meta.decimals);
+            }
+
+            clearAllDrawings();
+            updateMarketStatusUI();
+            renderSidebarNewsList();
+            updateNewsTracker();
+            loadHistoricalData(sym, state.timeframe);
+        }
+
+        function switchTimeframe(tf) {
+            state.timeframe = tf;
+            const profile = TF_PROFILES[tf] || TF_PROFILES['1m'];
+            document.getElementById('chart-tf-title').textContent = profile.label;
+            const modeEl = document.getElementById('tf-strategy-mode');
+            if (modeEl) modeEl.textContent = profile.mode;
+
+            document.querySelectorAll('.tf-btn').forEach(btn => {
+                if (btn.dataset.tf === tf) {
+                    btn.className = "tf-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-tv-blue/15 text-tv-blue border border-tv-blue/40";
+                } else {
+                    btn.className = "tf-btn px-2.5 py-1 rounded-md text-xs font-medium text-tv-muted hover:text-white hover:bg-tv-hover";
+                }
+            });
+
+            clearPatternVisuals();
+            candleSeries.setMarkers([]);
+            state.lastDetectedKey = '';
+            loadHistoricalData(state.activeSymbol, tf);
+        }
+
+        function toggleIndicator(key) {
+            state.indicators[key] = !state.indicators[key];
+            const btn = document.getElementById(`toggle-${key}`);
+            if (btn) {
+                const isOn = state.indicators[key];
+                btn.className = isOn
+                    ? "w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium bg-tv-blue/15 text-white border border-tv-blue/40"
+                    : "w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium bg-tv-bg text-tv-muted border border-transparent hover:text-white";
+                const statusSpan = btn.querySelector('span:last-child');
+                if (statusSpan) {
+                    statusSpan.textContent = isOn ? 'ON' : 'OFF';
+                    statusSpan.className = isOn ? 'text-[10px] text-tv-blue font-bold' : 'text-[10px]';
+                }
+            }
+            updateAllIndicators();
+        }
+
+        function toggleIndicatorMenu() {
+            const menu = document.getElementById('indicator-dropdown');
+            if (menu) menu.classList.toggle('hidden');
+        }
+
+        function switchSidebarTab(tab) {
+            const isPos = tab === 'pos';
+            document.getElementById('tab-pane-pos').classList.toggle('hidden', !isPos);
+            document.getElementById('tab-pane-news').classList.toggle('hidden', isPos);
+
+            document.getElementById('tab-btn-pos').className = isPos
+                ? 'pb-2 text-xs font-bold text-white border-b-2 border-tv-blue transition'
+                : 'pb-2 text-xs font-medium text-tv-muted hover:text-white border-b-2 border-transparent transition';
+            document.getElementById('tab-btn-news').className = !isPos
+                ? 'pb-2 text-xs font-bold text-white border-b-2 border-tv-blue transition'
+                : 'pb-2 text-xs font-medium text-tv-muted hover:text-white border-b-2 border-transparent transition';
+        }
+
+        function setTool(tool) {
+            state.activeTool = tool;
+            state.trendlineStart = null;
+            document.getElementById('tool-crosshair').className = tool === 'crosshair'
+                ? "tool-btn p-2 rounded text-tv-blue bg-tv-blue/10"
+                : "tool-btn p-2 rounded text-tv-muted hover:text-white hover:bg-tv-hover";
+            document.getElementById('tool-trendline').className = tool === 'trendline'
+                ? "tool-btn p-2 rounded text-tv-blue bg-tv-blue/10"
+                : "tool-btn p-2 rounded text-tv-muted hover:text-white hover:bg-tv-hover";
+
+            const badge = document.getElementById('active-tool-badge');
+            if (tool === 'trendline') {
+                badge.textContent = 'โหมดวาดเส้น: คลิกจุดที่ 1 บนกราฟ';
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        function addHorizontalLine() {
+            if (state.candles.length === 0) return;
+            const currentPrice = state.candles[state.candles.length - 1].close;
+            const line = candleSeries.createPriceLine({
+                price: currentPrice,
+                color: '#2962ff',
+                lineWidth: 1,
+                lineStyle: LightweightCharts.LineStyle.Dashed,
+                axisLabelVisible: true,
+                title: 'Price Level',
+            });
+            state.priceLines.push(line);
+            showToast(`วางเส้นราคาที่ ${currentPrice.toFixed(2)}`, 'info');
+        }
+
+        function clearAllDrawings() {
+            state.priceLines.forEach(line => { try { candleSeries.removePriceLine(line); } catch(e){} });
+            state.priceLines = [];
+            state.trendSeries.forEach(series => { try { chart.removeSeries(series); } catch(e){} });
+            state.trendSeries = [];
+            clearPatternVisuals();
+            candleSeries.setMarkers([]);
+            state.lastDetectedKey = '';
+            setTool('crosshair');
+        }
+
+        function resetChartZoom() {
+            chart.timeScale().fitContent();
+        }
+
+        // Generate & Download a real .zip bundle containing index.html and README.txt
+        async function downloadAppZip() {
+            const btn = document.getElementById('btn-download-zip');
+            try {
+                if (typeof JSZip === 'undefined') {
+                    showToast('กำลังโหลดไลบรารี ZIP กรุณาลองใหม่อีกครั้ง', 'error');
+                    return;
+                }
+                if (btn) {
+                    btn.disabled = true;
+                    btn.classList.add('opacity-70');
+                }
+
+                const zip = new JSZip();
+                const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+                zip.file('index.html', htmlContent);
+                zip.file(
+                    'README.txt',
+                    'ProTrade Terminal (BTC/USD & XAU/USD)\n' +
+                    '======================================\n' +
+                    '1. แตกไฟล์ zip แล้วดับเบิลคลิกเปิดไฟล์ index.html ด้วยเบราว์เซอร์ (Chrome, Safari, Edge)\n' +
+                    '2. บน iOS / Android สามารถเปิดผ่าน Safari หรือ Chrome แล้วกด "เพิ่มไปยังหน้าจอโฮม" เพื่อใช้งานแบบเต็มจอ\n' +
+                    '3. รองรับไทม์เฟรม M1, M5, M15, M30, H1, H4, D1 พร้อมระบบ SMC/ICT, RSI, ข่าวนับถอยหลัง และจำลองเทรด MT5\n'
+                );
+
+                const blob = await zip.generateAsync({ type: 'blob' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'ProTrade-Terminal-App.zip';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+                showToast('ดาวน์โหลดไฟล์ ProTrade-Terminal-App.zip เรียบร้อยแล้ว', 'success');
+            } catch (err) {
+                showToast('ไม่สามารถสร้างไฟล์ ZIP ได้ กรุณาลองใหม่อีกครั้ง', 'error');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.classList.remove('opacity-70');
+                }
+            }
+        }
+
+        function toggleSimulateMarketClose() {
+            state.simulateGoldClosed = !state.simulateGoldClosed;
+            const btn = document.getElementById('btn-sim-close');
+            if (state.simulateGoldClosed) {
+                btn.textContent = 'ยกเลิกจำลองปิดตลาด';
+                btn.className = "px-2 py-1 rounded bg-rose-500/20 border border-rose-500/40 text-xs font-medium text-rose-300 transition";
+                showToast('เปิดโหมดจำลองตลาดทองคำ (XAU/USD) ปิดทำการ', 'info');
+                if (state.activeSymbol === 'PAXGUSDT' && state.wsKline) {
+                    state.wsKline.close();
+                }
+            } else {
+                btn.textContent = 'จำลองปิดตลาดทอง';
+                btn.className = "px-2 py-1 rounded bg-tv-panel hover:bg-tv-hover border border-tv-border text-xs font-medium text-amber-400 transition";
+                showToast('กลับสู่เวลาทำการตลาดจริงแล้ว', 'success');
+                if (state.activeSymbol === 'PAXGUSDT' && isGoldMarketOpen()) {
+                    connectKlineWebSocket('PAXGUSDT', state.timeframe);
+                }
+            }
+            updateMarketStatusUI();
+        }
+
+        function toggleSidebar() {
+            const sb = document.getElementById('right-sidebar');
+            const backdrop = document.getElementById('sidebar-backdrop');
+            const isClosed = sb.classList.contains('translate-x-full');
+            if (isClosed) {
+                sb.classList.remove('translate-x-full');
+                if (backdrop) backdrop.classList.remove('hidden');
+            } else {
+                sb.classList.add('translate-x-full');
+                if (backdrop) backdrop.classList.add('hidden');
+            }
+        }
+
+        // Handle Orientation Change & Viewport Resize across Android, iOS, Mac, PC
+        function handleViewportResize() {
+            const cRect = chartContainer.getBoundingClientRect();
+            if (cRect.width > 0 && cRect.height > 0) {
+                chart.applyOptions({ width: cRect.width, height: cRect.height });
+            }
+            const rRect = rsiContainer.getBoundingClientRect();
+            if (rRect.width > 0 && rRect.height > 0) {
+                rsiChart.applyOptions({ width: rRect.width, height: rRect.height });
+            }
+        }
+
+        window.addEventListener('resize', handleViewportResize);
+        window.addEventListener('orientationchange', () => {
+            setTimeout(handleViewportResize, 150);
+            setTimeout(handleViewportResize, 400);
+        });
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-emerald-950/90 border-emerald-500/50 text-emerald-200',
+                error: 'bg-rose-950/90 border-rose-500/50 text-rose-200',
+                info: 'bg-tv-panel/95 border-tv-blue/50 text-white'
+            };
+            toast.className = `px-3.5 py-2.5 rounded-lg border backdrop-blur-md shadow-xl text-xs font-medium transition-all duration-300 ${colors[type]}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // ==========================================
+        // 8. INITIALIZATION
+        // ==========================================
+        // 9. INITIALIZATION
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            // Close indicator dropdown when clicking outside
+            document.addEventListener('click', (e) => {
+                const menu = document.getElementById('indicator-dropdown');
+                if (menu && !menu.classList.contains('hidden') && !e.target.closest('#indicator-dropdown') && !e.target.closest('button[onclick="toggleIndicatorMenu()"]')) {
+                    menu.classList.add('hidden');
+                }
+            });
+
+            // Prevent iOS Safari pinch-to-zoom & double-tap zoom outside the chart
+            const isInsideChart = (target) => target && target.closest && (target.closest('#chart-container') || target.closest('#rsi-container'));
+
+            document.addEventListener('gesturestart', (e) => {
+                if (!isInsideChart(e.target)) e.preventDefault();
+            }, { passive: false });
+
+            document.addEventListener('gesturechange', (e) => {
+                if (!isInsideChart(e.target)) e.preventDefault();
+            }, { passive: false });
+
+            document.addEventListener('touchmove', (e) => {
+                if (e.touches && e.touches.length > 1 && !isInsideChart(e.target)) {
+                    e.preventDefault();
+                }
+            }, { passive: false });
+
+            // Prevent Desktop Ctrl/Cmd + Wheel or +/- keyboard zoom outside chart
+            document.addEventListener('wheel', (e) => {
+                if ((e.ctrlKey || e.metaKey) && !isInsideChart(e.target)) {
+                    e.preventDefault();
+                }
+            }, { passive: false });
+
+            document.addEventListener('keydown', (e) => {
+                if ((e.ctrlKey || e.metaKey) && (e.key === '+' || e.key === '-' || e.key === '=' || e.key === '0')) {
+                    e.preventDefault();
+                }
+            });
+
+            handleViewportResize();
+            initEconomicNews();
+            updateClocks();
+            setInterval(updateClocks, 1000);
+
+            updateMarketStatusUI();
+            loadHistoricalData('BTCUSDT', '1m');
+            connectMarketWatchStreams();
+            lucide.createIcons();
+        });
+    </script>
+
+</body></html>
